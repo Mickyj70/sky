@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-11-21. Current focus: **M5 validation of v1.0.0-rc.1**.
+Updated: 2026-12-07. Current focus: **stable 1.0 acceptance**. The [published 1.0 release candidate](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1) includes native binaries for Linux amd64, Apple Silicon macOS, and Windows amd64.
 
 ## What is complete
 
@@ -17,23 +17,18 @@ Updated: 2026-11-21. Current focus: **M5 validation of v1.0.0-rc.1**.
 | M2 native cross-version recovery validation and source candidate | #24 / PR #26, merged 2026-11-21; `v0.3.0-rc.1` |
 | Bounded polling engine with injectable clock/provider, deduplication, cooldowns and backoff | #7 / PR #18, merged 2026-11-19 |
 
-Merged baseline: `fdc4132` (PR #29). M1 release validation is complete; source candidate `v0.2.0-rc.1` is published. Stable releases and prebuilt binaries remain future work.
+## Current main
 
-## Current change
+PR #30 merged the offline dated-flight model. Commercial adoption remains deferred under the $0 budget. Native Go 1.24 tests and CGO-free binary recovery smoke checks landed in PR #32.
 
-PR #30 merged the offline dated-flight model. Commercial adoption remains deferred under the $0 budget.
-
-Issue #31 adds native Go 1.24 tests and CGO-free binary smoke checks on Linux amd64, macOS arm64 and Windows amd64. The binary checks exercise SQLite recovery through temporary paths with spaces.
+Since the 1.0 release candidate, PR #41 added named-location searches and local-day history filters. PR #42 updated SQLite while preserving Go 1.24 support. CI passed on main at `a13e241`.
 
 See [history guide](HISTORY.md), [history decision](decisions/0003-observation-history.md), [watch contract](WATCH_RUN.md), and [architecture](ARCHITECTURE.md).
 
 ## What remains, in order
 
-1. Review the proposed [1.x compatibility policy](COMPATIBILITY.md) and [stable release checklist](RELEASE_CHECKLIST.md).
-2. Audit the CLI contract and rehearse recovery against the 1.0 candidate.
-3. Continue M2 candidate feedback; stable 0.3.0 is a separate final-release decision.
-4. Commercial M3 adapter stays deferred until an explicit budget change, verified rights/plan and authorized coverage samples.
-5. Optional M4 follow-up: interactive terminal UI.
+1. Finish the [stable release checklist](RELEASE_CHECKLIST.md), including acceptance of the [proposed 1.x compatibility policy](COMPATIBILITY.md) and install, upgrade, and recovery checks.
+2. Review candidate feedback and decide when to publish stable 1.0.
 
 Parallel work: Windows PowerShell contributor instructions are still open in issue #11 / PR #15. This does not block the watch implementation.
 
@@ -42,7 +37,7 @@ Parallel work: Windows PowerShell contributor instructions are still open in iss
 - The watch request budget is per foreground run, not a shared account/IP daily quota. Restarts, other processes and unrelated commands can spend additional requests.
 - Targets are loaded once per run. Editing the saved list requires restarting to reload it.
 - Position states describe data freshness at each poll. They do not establish scheduled flight status.
-- History recording is locally collected and opt-in; offline queries/exports have merged. Multi-page exports require an unchanged dataset for stable offsets. There is no daemon, external alerting or stable binary release.
+- History recording is locally collected and opt-in; offline queries/exports have merged. Multi-page exports require an unchanged dataset for stable offsets. Tracking runs in the foreground. External alerting is deferred.
 - Current direct dependencies are Cobra v1.10.2 and modernc.org/sqlite v1.46.1; Go 1.24+ remains required. No new Go dependency is needed for history query/export.
 
 ## Verification and checkpoints

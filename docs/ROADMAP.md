@@ -1,6 +1,6 @@
 # Sky roadmap
 
-Status: active delivery plan, reconciled against merged code and GitHub issues. Updated 2026-11-21.
+Status: delivery plan through stable 1.0. Updated 2026-12-07.
 
 ## Product goal
 
@@ -10,34 +10,22 @@ The first usable product is a CLI. A hosted service becomes a separate decision 
 
 ## Where we are
 
-The Go CLI implements aircraft registration/hex lookup, callsign lookup, nearby traffic, regional airline filtering, table/JSON output, typed errors and cancellation. Persistent SQLite watchlists, non-overwriting snapshot recovery and the architecture fixes have merged. PR #18 merged the bounded, fake-clock-tested polling scheduler.
-
-PR #19 merged `watch run`, observation states, plain text and NDJSON output. PR #20 completed #9: clean-source validation, recovery/downgrade evidence and published source candidate `v0.2.0-rc.1`. It is not a stable release or a set of prebuilt binaries. PR #23 completed #21 recording/recovery. PR #25 completed #22 queries/pruning/export. PR #26 completed #24 and published source candidate `v0.3.0-rc.1`. Current work is #27: M3 provider desk evaluation; owner budget is $0, evaluation only. #28 is the next offline domain-model slice.
-
-Observation recording/recovery is merged; query/export has merged. M2 candidate feedback, complete airline fleets, dated commercial flight status, notifications and distribution remain ahead.
+The Go CLI supports live aircraft and regional airline lookups, saved SQLite watchlists, bounded polling, and opt-in local history with offline queries and JSON/CSV export. Main also supports searches by named location and local-day history filters (PR #41), and includes the Go 1.24-compatible SQLite update (PR #42).
 
 | Work | Status | Evidence / next action |
 | --- | --- | --- |
-| Public open-source foundation | Core complete | MIT, CI, issue tracking and checkpoints; #4 closed |
-| CLI contracts and helpful examples | Complete | PRs #14 and #13; #5 and #10 closed |
-| Saved targets and backup/restore | Complete | PR #16; #6 closed |
-| Redirect/read-lock fixes | Complete | PR #17 |
-| Polling scheduler and request budgets | Complete | PR #18; #7 closed |
-| Live observation states/output | Complete | #8 / PR #19; WATCH_RUN.md |
-| Saved-tracking release validation | Complete | #9 / PR #20; source candidate `v0.2.0-rc.1` |
-| Opt-in observation recording/recovery | Complete | #21 / PR #23; HISTORY.md and ADR 0003 |
-| Offline history queries/pruning/export | Complete | #22 / PR #25 |
-| M2 recovery/release validation | Complete | #24 / PR #26; `v0.3.0-rc.1` |
-| M3 provider desk evaluation | Current | #27; PROVIDER_EVALUATION.md; $0 evaluation only |
-| M3 offline flight domain model | Next | #28; no provider access |
-| Windows contributor guide | Parallel review | PR #15; #11 still open |
-| History, commercial context and distribution | Planned | M2–M5 below |
+| M0 project foundation | Core complete | Windows PowerShell contributor guide remains open (#11 / PR #15) |
+| M1 saved tracking | Complete | Source candidate `v0.2.0-rc.1` |
+| M2 local history | Complete | Source candidate `v0.3.0-rc.1` |
+| M3 provider evaluation and offline flight model | Complete | #27 and PR #30; commercial integration deferred under the $0 provider budget |
+| M4 binary distribution | Prerelease shipped | Native packages and checksums for Linux amd64, macOS arm64, and Windows amd64 |
+| M5 stable 1.0 | Release candidate published | [`v1.0.0-rc.1`](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1); finish [stable-release acceptance](RELEASE_CHECKLIST.md) |
 
 Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later checkpoints are annotated Git tags; see RECOVERY for code and data rollback.
 
 ## Delivery sequence
 
-Versions below are proposed targets, not released artifacts. Complete one milestone before expanding the next. Use small issue-sized PRs within each milestone; do not put a whole milestone in one PR. Effort describes relative scope, not promised dates.
+The version numbers below identify milestone targets. Published candidates are listed above. Complete one milestone before expanding the next. Use small issue-sized PRs within each milestone; do not put a whole milestone in one PR. Effort describes relative scope, not promised dates.
 
 | Milestone | Target | User outcome | Effort | Depends on |
 | --- | --- | --- | --- | --- |
@@ -127,7 +115,7 @@ Exit criteria:
 
 ### M3 — Airline and flight context
 
-Current: #27 records a public-source comparison and ADR 0004. Owner budget is $0/month, evaluation only; no commercial provider is selected. #28 can proceed with a provider-neutral model and synthetic fixtures. Actual integration remains gated by explicit budget/plan/rights confirmation and authorized coverage samples. See PROVIDER_EVALUATION.md.
+Issue #27 completed the provider comparison and PR #30 merged the provider-neutral dated-flight model with synthetic fixtures. Commercial integration remains deferred under the $0/month budget and requires a confirmed plan, usage rights, and authorized coverage samples. See [provider evaluation](PROVIDER_EVALUATION.md).
 
 Proposed commands (provider capabilities must be confirmed first):
 
@@ -153,7 +141,7 @@ Exit criteria:
 
 ### M4 — Distribution and terminal experience
 
-PR #32 merged native verification for Linux amd64, macOS arm64 and Windows amd64. Issue #33 adds versioned CI archives, checksums and installation guidance. PR #35 published the first binary prerelease. The Linux install and rollback walkthrough is recorded in [binary installation](BINARY_INSTALL.md). Native packaging and recovery CI also passed on Apple Silicon macOS and Windows amd64.
+PR #32 merged native verification for Linux amd64, macOS arm64 and Windows amd64. Issue #33 added versioned CI archives, checksums and installation guidance. PR #35 published the first binary prerelease. The Linux install and rollback walkthrough is recorded in [binary installation](BINARY_INSTALL.md). Native packaging and recovery CI also passed on Apple Silicon macOS and Windows amd64.
 
 Deliver:
 
