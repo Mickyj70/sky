@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: [v1.0.0-rc.1]
+    tags: [v1.0.0-rc.1, v1.0.0]
   pull_request:
   workflow_dispatch:
 
@@ -110,8 +110,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  publish-prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v1.0.0-rc.1'
+  publish-release:
+    if: github.event_name == 'push' && (github.ref == 'refs/tags/v1.0.0-rc.1' || github.ref == 'refs/tags/v1.0.0')
     needs: [checks, release-validation, native-smoke]
     runs-on: ubuntu-latest
     permissions:
@@ -126,10 +126,15 @@ jobs:
           path: release-assets
       - name: Verify release archives
         run: python3 scripts/verify_release_assets.py release-assets "$(git rev-parse HEAD)" "$GITHUB_REF_NAME"
-      - name: Publish prerelease
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == v1.0.0-rc.1 ]]; then
+            release_flags=(--prerelease --latest=false)
+          fi
           gh release create "$GITHUB_REF_NAME" release-assets/sky-package-*/*.zip release-assets/sky-package-*/*.zip.sha256 \
-            --verify-tag --prerelease --latest=false --title "Sky $GITHUB_REF_NAME" \
+            --verify-tag "${release_flags[@]}" --title "Sky $GITHUB_REF_NAME" \
             --notes-file "docs/releases/$GITHUB_REF_NAME.md"
