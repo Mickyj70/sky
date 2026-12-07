@@ -5,23 +5,9 @@
 
 A Go CLI for observed aircraft, nearby traffic, and regional airline activity using [adsb.lol](https://www.adsb.lol/).
 
-## Source release candidate
+## Install the 1.0 release candidate
 
-The published M1 source candidate is **v0.2.0-rc.1**. M2 source candidate **v0.3.0-rc.1** is published with [history/recovery notes](docs/releases/v0.3.0-rc.1.md) and native cross-version validation. See [candidate notes](docs/releases/v0.2.0-rc.1.md) and [validation/recovery evidence](docs/RELEASE_VALIDATION.md). It is not a stable release and has no prebuilt binary assets.
-
-Install the source candidate with Go 1.24+:
-
-```sh
-go install github.com/Mickyj70/sky/cmd/sky@v0.2.0-rc.1
-```
-
-The M1 candidate does not include the M2 history commands below. Both current main and the M2 source candidate include recording/query/export.
-
-Native CI builds are available after successful packaging runs. See [binary installation and checksum verification](docs/BINARY_INSTALL.md).
-
-## Install the binary prerelease
-
-Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v0.5.0-rc.1 downloads](https://github.com/Mickyj70/sky/releases/tag/v0.5.0-rc.1)
+Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v1.0.0-rc.1 downloads](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1)
 
 - Linux: run `sha256sum -c <sidecar>`. On macOS use `shasum -a 256 -c <sidecar>`. Replace `<sidecar>` with the downloaded checksum filename. After a successful check, extract the ZIP to a new directory and run `chmod +x sky` inside it.
 - Windows: run `Get-FileHash <zip> -Algorithm SHA256` and compare its hash to the first field in the sidecar. After they match, extract the ZIP to a new directory.
@@ -33,7 +19,7 @@ Inside the extracted directory, run the following on Linux or macOS. In PowerShe
 ./sky plane G-ZBKE --json
 ```
 
-Expect version `0.5.0-rc.1`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+Expect version `1.0.0-rc.1`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
 
 ## Install the development version
 
@@ -43,7 +29,7 @@ Requires Go 1.24 or newer:
 go install github.com/Mickyj70/sky/cmd/sky@main
 ```
 
-Add your Go binary directory (`go env GOPATH` plus `/bin`, unless `GOBIN` is set) to PATH. This installs current main. Use the binary prerelease above if you prefer a prebuilt executable.
+Add your Go binary directory (`go env GOPATH` plus `/bin`, unless `GOBIN` is set) to PATH. This installs current main. Use the release candidate above if you prefer a prebuilt executable.
 
 ## Build from source
 
@@ -118,7 +104,7 @@ Implemented: aircraft and callsign lookup, nearby search, regional operator filt
 
 Implemented additionally: persistent watchlists, SQLite snapshot backup and non-overwriting restore.
 
-Current development adds opt-in SQLite snapshot recording (see [history](docs/HISTORY.md)); offline history queries, pruning and CSV/JSON export have merged. M3 [provider evaluation](docs/PROVIDER_EVALUATION.md) is evaluation-only at a $0 budget; a provider-neutral offline model comes next before any commercial integration. No hosted backend is required for the current commands.
+Opt-in SQLite snapshot recording supports offline history queries, pruning, and CSV/JSON export. See the [history guide](docs/HISTORY.md). The offline dated-flight model has merged. Commercial flight status remains deferred under the $0 provider budget. See the [provider evaluation](docs/PROVIDER_EVALUATION.md).
 
 ## Development
 
