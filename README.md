@@ -55,6 +55,20 @@ sky dashboard watch.ndjson
 
 Use the arrow keys to select a target and `q` to quit and stop polling. When the budget runs out, the dashboard keeps the last observations visible. Capture mode reads the file locally and shows freshness at each recorded lookup.
 
+## Background tracking in development
+
+Configure a request allowance once. Starting or restarting the tracker keeps the remaining allowance.
+
+```sh
+sky daemon configure --interval 5m --max-requests 100
+sky daemon start --record
+sky daemon status --json
+sky dashboard --attach
+sky daemon stop
+```
+
+Supervised start and stop use a macOS user launch agent. It continues after the terminal closes while the user session is active. Start it again after logging out or rebooting. On other platforms, run `sky daemon run` in a terminal or under your own supervisor. When an API key is needed, supply it through the environment of the supervised process. The daemon allowance covers calls made by that daemon. An attached dashboard reads the latest local observation for each saved aircraft and makes no provider requests. The daemon keeps these latest observations separately from the optional history database. See the [daemon guide](docs/DAEMON.md) for setup, budgets, and recovery.
+
 ## Commands
 
 ```sh

@@ -110,6 +110,10 @@ func (s *Scheduler) Plan() Budget {
 // Run returns nil when the budget is exhausted. The observer may stop the run
 // by returning an error, for example when writing output fails.
 func (s *Scheduler) Run(ctx context.Context, observe func(Attempt) error) error {
+	return s.run(ctx, observe, nil)
+}
+
+func (s *Scheduler) run(ctx context.Context, observe func(Attempt) error, durable *storage.DaemonStore) error {
 	budget := s.Plan()
 	var cycleDue, cooldown time.Time
 	var backoff time.Duration
@@ -131,10 +135,16 @@ func (s *Scheduler) Run(ctx context.Context, observe func(Attempt) error) error 
 		}
 
 		query := s.queries[index]
+		if durable != nil {
+			reserved, err := durable.Reserve(ctx, s.clock.Now())
+			if err != nil || !reserved {
+				return err
+			}
+		}
 		budget.RequestsRemaining--
 		result, lookupErr := s.source.Lookup(ctx, query)
-		if err := ctx.Err(); err != nil {
-			return err
+		if durable == nil && ctx.Err() != nil {
+			return ctx.Err()
 		}
 
 		var failure *provider.Error
@@ -145,9 +155,21 @@ func (s *Scheduler) Run(ctx context.Context, observe func(Attempt) error) error 
 			if failure.RetryAt != nil && failure.RetryAt.After(cooldown) {
 				cooldown = *failure.RetryAt
 			}
+			if durable != nil {
+				saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				err := durable.RecordCooldown(saveCtx, cooldown)
+				cancel()
+				if err != nil {
+					return fmt.Errorf("persist provider cooldown: %w", err)
+				}
+			}
 		} else {
 			backoff = 0
 			cooldown = time.Time{}
+		}
+
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 
 		if observe != nil {

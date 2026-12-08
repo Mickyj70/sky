@@ -2,12 +2,15 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Mickyj70/sky/internal/provider"
+	"github.com/Mickyj70/sky/internal/storage"
+	"github.com/Mickyj70/sky/internal/tracking"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -34,11 +37,12 @@ func TestDashboardWatchCapture(t *testing.T) {
 }
 
 type dashboardOutput struct {
+	marker  string
 	stopped chan struct{}
 }
 
 func (w dashboardOutput) Write(data []byte) (int, error) {
-	if strings.Contains(string(data), "Stopped: budget_exhausted") {
+	if strings.Contains(string(data), w.marker) {
 		select {
 		case w.stopped <- struct{}{}:
 		default:
@@ -66,7 +70,7 @@ func TestLiveDashboardSharesWatchBudget(t *testing.T) {
 	defer keys.Close()
 	defer sendKey.Close()
 	command.SetIn(keys)
-	output := dashboardOutput{stopped: make(chan struct{}, 1)}
+	output := dashboardOutput{marker: "Stopped: budget_exhausted", stopped: make(chan struct{}, 1)}
 	command.SetOut(output)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -121,5 +125,67 @@ func TestLiveDashboardQuitCancelsLookup(t *testing.T) {
 	}
 	if err := <-finished; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDashboardAttachReadsLocalDaemon(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	dir := prepareWatch(t)
+	store, err := storage.OpenDaemon(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Configure(ctx, time.Minute, 3); err != nil {
+		t.Fatal(err)
+	}
+	for _, identifier := range []string{"G-TEST", "G-REMOVED"} {
+		observation := tracking.Observation{
+			Target: tracking.Target{Kind: provider.ByRegistration, Identifier: identifier},
+			At:     time.Now().UTC(), State: tracking.Observed,
+		}
+		payload, err := json.Marshal(observation)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SaveObservation(ctx, storage.Registration, identifier, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unlock, err := storage.LockDaemon(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	command := NewWithSource(sourceFunc(func(context.Context, provider.Query) (provider.Result, error) {
+		t.Error("attachment attempted a provider lookup")
+		return provider.Result{}, nil
+	}))
+	command.SetArgs([]string{"dashboard", "--attach", "--data-dir", dir})
+	keys, sendKey := io.Pipe()
+	defer keys.Close()
+	defer sendKey.Close()
+	command.SetIn(keys)
+	output := dashboardOutput{marker: "Target 1/1 · registration G-TEST", stopped: make(chan struct{}, 1)}
+	command.SetOut(output)
+	finished := make(chan error, 1)
+	go func() { finished <- Execute(ctx, command) }()
+	select {
+	case <-output.stopped:
+		if _, err := io.WriteString(sendKey, "q"); err != nil {
+			t.Fatal(err)
+		}
+	case err := <-finished:
+		t.Fatalf("dashboard exited before showing the saved target: %v", err)
+	case <-ctx.Done():
+		t.Fatal("dashboard did not show the saved target")
+	}
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	state, err := store.State(ctx)
+	if err != nil || state.Remaining != 3 {
+		t.Fatalf("attachment changed allowance: %+v, %v", state, err)
 	}
 }

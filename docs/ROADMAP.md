@@ -35,6 +35,38 @@ Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later check
 
 Homebrew and Scoop can progress alongside v1.1. After geofencing, prototype a standalone Rust ADS-B decoder and use recorded frames to benchmark bounded ingestion. Hosted APIs, distributed storage and a web dashboard depend on measured workload, demand for remote access and redistribution rights. The provider budget remains $0/month.
 
+### v1.2 — Background tracking
+
+1. **Durable state.** Store the polling interval, next cycle, remaining allowance, and provider cooldown separately from the watchlist and history. Reserve each request before dispatch. Verify concurrent reservations and recovery after interruption.
+2. **Tracker lifecycle.** Give each data directory one tracker. Reuse the watch scheduler and reload saved targets each cycle. Verify cancellation during a lookup, a persisted retry deadline, and an exhausted budget that idles.
+3. **Supervision and CLI.** Add explicit configuration, foreground execution, local status, and macOS supervised start and stop. Exercise duplicate starts, terminal closure, failure restart, and graceful shutdown on native macOS.
+4. **Dashboard attachment.** Publish the latest observations locally and show the daemon running state, freshness, and remaining budget in the dashboard. Test with a fixture provider and assert that attaching adds zero lookups.
+5. **Release acceptance.** Verify history opt-in, recovery, and platform packaging. Document the first supported supervisor and how other platforms run the foreground command. Publish versioned archives and update the install guide.
+
+### v1.3 — Geofencing and alerts
+
+1. Define saved regions and rules. Start with circles and altitude thresholds, then add validated polygon boundaries if needed. Document coordinate units, inclusive boundaries, and freshness requirements.
+2. Evaluate transitions against recorded observation fixtures. Define first-observation behavior and how stale, missing, and conflicting positions affect region entry and exit.
+3. Persist rule state and a delivery queue. Use stable event identifiers to deduplicate retries and restarts. Test recovery around event generation and delivery.
+4. Ship a local notification channel first. Add configurable external channels after retry, failure reporting, and secret handling are verified. Describe events as observed transitions.
+5. Add end-to-end fixtures for the daemon, rules, and delivery queue. Verify recovery and publish the feature with examples.
+
+### v1.4 — Historical replay and local analytics
+
+1. Define ordered playback from local recorded observations. Preserve timestamps and provenance, handle ties deterministically, and mark gaps and stale positions.
+2. Build replay controls for a target and time window with pause, seek, and adjustable speed. Add route and altitude views after the playback model passes fixtures.
+3. Add offline summaries for observed traffic density, altitude distribution, and operator activity. Document time zones, units, coverage, and how counts are derived.
+4. Validate playback and summaries against synthetic trips, duplicate snapshots, and empty or incomplete histories. Benchmark representative large local histories and keep archive recovery compatible.
+5. Package the replay and analytics commands with examples and verify that they operate offline.
+
+### v1.5 — Provider groundwork
+
+1. Define per-provider capabilities, health, and provenance. Keep existing lookup and watch contracts compatible.
+2. Add synthetic adapters and deterministic identity resolution. Cover missing identifiers, conflicting position or timestamps, and source attribution.
+3. Implement failover and shared accounting for attempted requests. Test cooldowns, recovery, and conflicts under fixtures before enabling more live sources.
+4. Evaluate candidate live sources for cost, coverage, retention, attribution, and redistribution rights. The documented provider budget is $0/month. Ship fixture-validated improvements within that budget and enable additional providers only after terms and budget are confirmed.
+5. Verify compatibility and publish the provider groundwork. Use measured usage and load tests to decide whether hosted ingestion or APIs are warranted.
+
 ## Delivery sequence
 
 The version numbers below identify milestone targets. Published candidates are listed above. Complete one milestone before expanding the next. Use small issue-sized PRs within each milestone; do not put a whole milestone in one PR. Effort describes relative scope, not promised dates.

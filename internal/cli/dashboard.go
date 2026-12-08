@@ -22,23 +22,42 @@ import (
 )
 
 type dashboard struct {
-	targets  []tracking.Target
-	latest   map[tracking.Target]*tracking.Observation
-	live     bool
-	selected int
-	status   watchEvent
-	heading  lipgloss.Style
+	targets       []tracking.Target
+	latest        map[tracking.Target]*tracking.Observation
+	live          bool
+	selected      int
+	status        watchEvent
+	heading       lipgloss.Style
+	refresh       tea.Cmd
+	daemonRunning bool
+	daemonError   error
 }
 
 type dashboardFailed struct{}
 
 func dashboardCommand(asJSON *bool, source provider.Source, timeout *time.Duration, clock tracking.Clock) *cobra.Command {
 	var dataDir string
+	var attach bool
 	cmd := watchRunCommand(asJSON, source, timeout, clock, func(ctx context.Context, cmd *cobra.Command) (*storage.Store, error) {
 		return openWatchStore(ctx, cmd, dataDir)
 	}, func(cmd *cobra.Command, args []string, run watchRunner) error {
 		if *asJSON {
 			return fmt.Errorf("dashboard requires terminal output")
+		}
+		if attach {
+			if len(args) != 0 {
+				return fmt.Errorf("--attach requires no capture file")
+			}
+			for _, name := range []string{"interval", "max-requests", "stale-after", "record", "history-retention", "timeout"} {
+				if cmd.Flags().Changed(name) {
+					return fmt.Errorf("--%s requires live mode", name)
+				}
+			}
+			dir, err := watchDirectory(cmd, dataDir)
+			if err != nil {
+				return err
+			}
+			return attachDashboard(cmd, dir)
 		}
 		if len(args) == 0 {
 			return runLiveDashboard(cmd, run)
@@ -64,7 +83,8 @@ func dashboardCommand(asJSON *bool, source provider.Source, timeout *time.Durati
 	cmd.Short = "View live saved aircraft or inspect a watch capture"
 	cmd.Args = cobra.MaximumNArgs(1)
 	cmd.Example = "  sky dashboard --max-requests 10\n  sky dashboard watch.ndjson"
-	cmd.Flags().StringVar(&dataDir, "data-dir", "", "Watchlist data directory for live tracking")
+	cmd.Flags().StringVar(&dataDir, "data-dir", "", "Watchlist and daemon data directory")
+	cmd.Flags().BoolVar(&attach, "attach", false, "Read the local daemon without making provider requests")
 	return cmd
 }
 
@@ -167,10 +187,18 @@ func (m *dashboard) apply(event watchEvent) error {
 	return nil
 }
 
-func (m *dashboard) Init() tea.Cmd { return nil }
+func (m *dashboard) Init() tea.Cmd {
+	if m.refresh != nil {
+		return m.refreshDaemon()
+	}
+	return nil
+}
 
 func (m *dashboard) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case daemonDashboardSnapshot:
+		m.setDaemonSnapshot(msg)
+		return m, m.refreshDaemon()
 	case watchEvent:
 		_ = m.apply(msg)
 	case dashboardFailed:
@@ -194,15 +222,30 @@ func (m *dashboard) View() string {
 	if m.live {
 		title = "Sky live tracking"
 	}
+	if m.refresh != nil {
+		title = "Sky daemon"
+	}
 	fmt.Fprintln(&view, m.heading.Render(title))
-	fmt.Fprintf(&view, "Requests used: %d · Remaining: %d", m.status.RequestsUsed, m.status.RequestsRemaining)
+	if m.refresh != nil {
+		state := "stopped"
+		if m.daemonRunning {
+			state = "running"
+		}
+		if m.daemonError != nil {
+			state = "unavailable"
+			fmt.Fprintf(&view, "Daemon read failed: %s\n", dashboardText(m.daemonError.Error()))
+		}
+		fmt.Fprintf(&view, "Tracker %s · Remaining: %d", state, m.status.RequestsRemaining)
+	} else {
+		fmt.Fprintf(&view, "Requests used: %d · Remaining: %d", m.status.RequestsUsed, m.status.RequestsRemaining)
+	}
 	if m.status.Type == "stopped" {
 		fmt.Fprintf(&view, " · Stopped: %s", dashboardText(m.status.Reason))
 	}
 	fmt.Fprintln(&view)
 	if len(m.targets) == 0 {
 		message := "\nNo observations yet."
-		if !m.live {
+		if !m.live && m.refresh == nil {
 			message = "\nNo observations in this capture."
 		}
 		fmt.Fprintln(&view, message)
@@ -212,6 +255,9 @@ func (m *dashboard) View() string {
 		fmt.Fprintf(&view, "\nTarget %d/%d · %s %s · %s\n", m.selected+1, len(m.targets),
 			dashboardText(string(target.Kind)), dashboardText(target.Identifier), dashboardText(string(observation.State)))
 		fmt.Fprintf(&view, "Observed state at %s\n", observation.At.Format(time.RFC3339))
+		if m.refresh != nil && !observation.At.IsZero() {
+			fmt.Fprintf(&view, "Time since lookup: %s\n", max(0, time.Since(observation.At)).Round(time.Second))
+		}
 		if observation.PositionAgeSeconds != nil {
 			fmt.Fprintf(&view, "Position age at lookup: %.1fs\n", *observation.PositionAgeSeconds)
 		}
