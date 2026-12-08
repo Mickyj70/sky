@@ -33,7 +33,7 @@ type DaemonStore struct {
 }
 
 func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
-	path, err := daemonFile(dir, DaemonFilename)
+	path, err := secureDatabaseFile(dir, DaemonFilename)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
 // LockDaemon holds a SQLite writer lock in a separate file for the life of
 // the runner. The operating system releases it if the process exits.
 func LockDaemon(ctx context.Context, dir string) (func() error, error) {
-	path, err := daemonFile(dir, "daemon-lock.db")
+	path, err := secureDatabaseFile(dir, "daemon-lock.db")
 	if err != nil {
 		return nil, err
 	}
@@ -77,7 +77,7 @@ func LockDaemon(ctx context.Context, dir string) (func() error, error) {
 	return func() error { return errors.Join(tx.Rollback(), db.Close()) }, nil
 }
 
-func daemonFile(dir, name string) (string, error) {
+func secureDatabaseFile(dir, name string) (string, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return "", err
 	}
@@ -98,7 +98,7 @@ func daemonFile(dir, name string) (string, error) {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("daemon database must be a regular file: %s", path)
+		return "", fmt.Errorf("database must be a regular file: %s", path)
 	}
 	return path, nil
 }
