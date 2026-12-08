@@ -42,6 +42,13 @@ jobs:
         run: go build -o bin/sky ./cmd/sky
       - name: Smoke check
         run: ./bin/sky --help
+      - name: Cross-build Apple Silicon binary
+        if: matrix.go == '1.24.x' && github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
+        env:
+          CGO_ENABLED: '0'
+          GOOS: darwin
+          GOARCH: arm64
+        run: go build -o bin/sky-darwin-arm64 ./cmd/sky
 
   release-validation:
     name: M1 and M2 release validation
@@ -67,23 +74,19 @@ jobs:
 
   native-smoke:
     name: Native smoke (${{ matrix.platform }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ fromJSON('{"linux-amd64":"ubuntu-latest","windows-amd64":"windows-latest","darwin-arm64":"macos-15"}')[matrix.platform] }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: linux-amd64
-            runner: ubuntu-latest
-            binary: sky
-          - platform: darwin-arm64
-            runner: macos-15
-            binary: sky
-          - platform: windows-amd64
-            runner: windows-latest
-            binary: sky.exe
+        # Leave the hosted Apple Silicon queue to releases and explicit requests.
+        platform: >-
+          ${{ fromJSON((github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+          && '["linux-amd64","windows-amd64","darwin-arm64"]'
+          || '["linux-amd64","windows-amd64"]') }}
     env:
       CGO_ENABLED: '0'
+      SKY_BINARY: ${{ matrix.platform == 'windows-amd64' && 'sky.exe' || 'sky' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -99,9 +102,9 @@ jobs:
       - name: Test native behavior with offline fixtures
         run: go test ./...
       - name: Build native binary without CGO
-        run: go build -o bin/${{ matrix.binary }} ./cmd/sky
+        run: go build -o bin/${{ env.SKY_BINARY }} ./cmd/sky
       - name: Package and smoke-test the extracted binary
-        run: python scripts/package_platform.py bin/${{ matrix.binary }} packages
+        run: python scripts/package_platform.py bin/${{ env.SKY_BINARY }} packages
       - name: Upload verified archive and checksum
         uses: actions/upload-artifact@v7.0.2
         with:
