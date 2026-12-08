@@ -23,7 +23,11 @@ func RunDaemon(ctx context.Context, dir string, source provider.Source, clock Cl
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, unlock()) }()
+	defer func() {
+		if releaseErr := unlock(); releaseErr != nil {
+			err = errors.Join(err, releaseErr)
+		}
+	}()
 	stateStore, err := storage.OpenDaemon(ctx, dir)
 	if err != nil {
 		return err

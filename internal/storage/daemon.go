@@ -8,6 +8,9 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 const (
@@ -15,6 +18,8 @@ const (
 	daemonApplicationID = 0x534b5944 // SKYD
 	daemonSchemaVersion = 1
 )
+
+var ErrDaemonLocked = errors.New("daemon already owns this data directory")
 
 type DaemonState struct {
 	Interval  time.Duration
@@ -63,6 +68,10 @@ func LockDaemon(ctx context.Context, dir string) (func() error, error) {
 	tx, err := db.BeginTx(context.WithoutCancel(ctx), nil)
 	if err != nil {
 		db.Close()
+		var sqliteErr *sqlite.Error
+		if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_BUSY {
+			return nil, fmt.Errorf("acquire daemon lock: %w", ErrDaemonLocked)
+		}
 		return nil, fmt.Errorf("acquire daemon lock: %w", err)
 	}
 	return func() error { return errors.Join(tx.Rollback(), db.Close()) }, nil
