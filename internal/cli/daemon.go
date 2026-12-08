@@ -218,19 +218,8 @@ func readDaemonStatus(ctx context.Context, dir string) (daemonStatus, error) {
 	if !state.RetryAt.IsZero() {
 		status.RetryAt = &state.RetryAt
 	}
-	status.Running, err = daemonRunning(ctx, dir)
+	status.Running, err = storage.DaemonRunning(ctx, dir)
 	return status, err
-}
-
-func daemonRunning(ctx context.Context, dir string) (bool, error) {
-	unlock, err := storage.LockDaemon(ctx, dir)
-	if errors.Is(err, storage.ErrDaemonLocked) {
-		return true, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return false, unlock()
 }
 
 func writeDaemonStatus(cmd *cobra.Command, asJSON bool, status daemonStatus) error {
