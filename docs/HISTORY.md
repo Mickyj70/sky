@@ -92,3 +92,9 @@ sky history prune --before 2026-10-01T00:00:00Z --apply --json
 The first command previews only. `--apply` deletes all targets' encounters strictly before the cutoff. The cutoff must be an absolute RFC3339 timestamp with timezone. JSON reports `database`, UTC `before`, `applied`, `matched`, and `deleted`. In apply mode, count and deletion occur in one immediate transaction; failures roll back. Preview is a separate read transaction, so its count can differ from a later apply if another process writes/prunes in between. Saved targets are never pruned. Pages are reused rather than shrinking the file. A verified pre-prune snapshot is the recovery path for intentional deletion.
 
 These commands use existing schema-1 tables/indexes. No migration or new dependency is introduced; the earlier recording binary can still manage this schema. Separate M2 release validation must verify cross-version history recovery before any stable compatibility promise.
+
+## Replay timeline in development
+
+Use `sky replay --registration G-VBEL --since 24h` to inspect a single saved target offline. Use `--hex` for a target recorded by ICAO hex and `--json` to include the original observation payload and source attribution. The command opens an existing archive read-only.
+
+Frames follow local encounter time, with the snapshot key resolving ties. They retain provider snapshot timestamps and observation states. `--gap-after` marks intervals longer than the threshold within each page and defaults to ten minutes. The first frame of a page has no preceding gap value. Use `--offset` for the next page on an unchanged archive. The timeline does not interpolate positions across gaps.
