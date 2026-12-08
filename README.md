@@ -5,9 +5,9 @@
 
 A Go CLI for observed aircraft, nearby traffic, and regional airline activity using [adsb.lol](https://www.adsb.lol/).
 
-## Install the 1.0 release candidate
+## Install Sky 1.0
 
-Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v1.0.0-rc.1 downloads](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1)
+Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v1.0.0 downloads](https://github.com/Mickyj70/sky/releases/tag/v1.0.0)
 
 - Linux: run `sha256sum -c <sidecar>`. On macOS use `shasum -a 256 -c <sidecar>`. Replace `<sidecar>` with the downloaded checksum filename. After a successful check, extract the ZIP to a new directory and run `chmod +x sky` inside it.
 - Windows: run `Get-FileHash <zip> -Algorithm SHA256` and compare its hash to the first field in the sidecar. After they match, extract the ZIP to a new directory.
@@ -19,7 +19,7 @@ Inside the extracted directory, run the following on Linux or macOS. In PowerShe
 ./sky plane G-ZBKE --json
 ```
 
-Expect version `1.0.0-rc.1`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+Expect version `1.0.0`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
 
 ## Install the development version
 
@@ -29,7 +29,7 @@ Requires Go 1.24 or newer:
 go install github.com/Mickyj70/sky/cmd/sky@main
 ```
 
-Add your Go binary directory (`go env GOPATH` plus `/bin`, unless `GOBIN` is set) to PATH. This installs current main. Use the release candidate above if you prefer a prebuilt executable.
+Add your Go binary directory (`go env GOPATH` plus `/bin`, unless `GOBIN` is set) to PATH. This installs current main. Use the stable release above if you prefer a prebuilt executable.
 
 ## Build from source
 
@@ -41,6 +41,19 @@ cd sky
 go build -o bin/sky ./cmd/sky
 ./bin/sky --help
 ```
+
+## Terminal dashboard on main
+
+Follow saved aircraft with a finite request budget, or inspect the latest observations in a saved watch capture. Live mode uses the same watch scheduler and supports optional history recording.
+
+```sh
+sky dashboard --max-requests 10
+
+sky watch run --max-requests 10 --json > watch.ndjson
+sky dashboard watch.ndjson
+```
+
+Use the arrow keys to select a target and `q` to quit and stop polling. When the budget runs out, the dashboard keeps the last observations visible. Capture mode reads the file locally and shows freshness at each recorded lookup.
 
 ## Commands
 

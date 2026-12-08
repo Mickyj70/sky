@@ -1,15 +1,16 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/Mickyj70/sky/internal/provider"
-	"github.com/Mickyj70/sky/internal/tracking"
 	"strings"
 	"text/tabwriter"
 	"time"
 
+	"github.com/Mickyj70/sky/internal/provider"
 	"github.com/Mickyj70/sky/internal/storage"
+	"github.com/Mickyj70/sky/internal/tracking"
 	"github.com/spf13/cobra"
 )
 
@@ -18,14 +19,7 @@ func watchCommand(asJSON *bool, source provider.Source, timeout *time.Duration, 
 	watch := &cobra.Command{Use: "watch", Short: "Manage saved aircraft and bounded live tracking"}
 	watch.PersistentFlags().StringVar(&dataDir, "data-dir", "", "Watchlist data directory (overrides SKY_DATA_DIR and platform default)")
 	resolve := func(cmd *cobra.Command) (string, error) {
-		if cmd.Flags().Changed("data-dir") && strings.TrimSpace(dataDir) == "" {
-			return "", fmt.Errorf("data-dir must not be blank")
-		}
-		dir, err := storage.DataDir(dataDir)
-		if err != nil {
-			return "", &executionError{err}
-		}
-		return dir, nil
+		return watchDirectory(cmd, dataDir)
 	}
 	emit := func(cmd *cobra.Command, value any) error {
 		encoder := json.NewEncoder(cmd.OutOrStdout())
@@ -36,15 +30,7 @@ func watchCommand(asJSON *bool, source provider.Source, timeout *time.Duration, 
 		return nil
 	}
 	open := func(cmd *cobra.Command) (*storage.Store, error) {
-		dir, err := resolve(cmd)
-		if err != nil {
-			return nil, err
-		}
-		s, err := storage.Open(cmd.Context(), dir)
-		if err != nil {
-			return nil, &executionError{err}
-		}
-		return s, nil
+		return openWatchStore(cmd.Context(), cmd, dataDir)
 	}
 	mutation := func(remove bool) *cobra.Command {
 		name, short := "add", "Save an aircraft registration or ICAO hex"
@@ -190,6 +176,31 @@ func watchCommand(asJSON *bool, source provider.Source, timeout *time.Duration, 
 		}
 		return nil
 	}}
-	watch.AddCommand(mutation(false), mutation(true), list, backup, restore, watchRunCommand(asJSON, source, timeout, clock, open))
+	watch.AddCommand(mutation(false), mutation(true), list, backup, restore, watchRunCommand(asJSON, source, timeout, clock, func(ctx context.Context, cmd *cobra.Command) (*storage.Store, error) {
+		return openWatchStore(ctx, cmd, dataDir)
+	}, nil))
 	return watch
+}
+
+func watchDirectory(cmd *cobra.Command, dataDir string) (string, error) {
+	if cmd.Flags().Changed("data-dir") && strings.TrimSpace(dataDir) == "" {
+		return "", fmt.Errorf("data-dir must not be blank")
+	}
+	dir, err := storage.DataDir(dataDir)
+	if err != nil {
+		return "", &executionError{err}
+	}
+	return dir, nil
+}
+
+func openWatchStore(ctx context.Context, cmd *cobra.Command, dataDir string) (*storage.Store, error) {
+	dir, err := watchDirectory(cmd, dataDir)
+	if err != nil {
+		return nil, err
+	}
+	store, err := storage.Open(ctx, dir)
+	if err != nil {
+		return nil, &executionError{err}
+	}
+	return store, nil
 }

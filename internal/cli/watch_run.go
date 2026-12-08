@@ -45,148 +45,159 @@ type watchEvent struct {
 	Reason                  string                `json:"reason,omitempty"`
 }
 
-func watchRunCommand(asJSON *bool, source provider.Source, timeout *time.Duration, clock tracking.Clock, open func(*cobra.Command) (*storage.Store, error)) *cobra.Command {
+type watchRunner func(context.Context, func(watchEvent) error) error
+
+func watchRunCommand(asJSON *bool, source provider.Source, timeout *time.Duration, clock tracking.Clock, open func(context.Context, *cobra.Command) (*storage.Store, error), present func(*cobra.Command, []string, watchRunner) error) *cobra.Command {
 	var interval, staleAfter, retention time.Duration
 	var record bool
 	var maxRequests int
+	run := func(ctx context.Context, cmd *cobra.Command, write func(watchEvent) error) error {
+		if interval <= 0 || maxRequests <= 0 || staleAfter <= 0 || *timeout <= 0 {
+			return fmt.Errorf("interval, max-requests, stale-after and timeout must be positive")
+		}
+		if retention <= 0 {
+			return fmt.Errorf("history-retention must be positive")
+		}
+		if cmd.Flags().Changed("history-retention") && !record {
+			return fmt.Errorf("history-retention requires --record")
+		}
+		if source == nil {
+			return &executionError{fmt.Errorf("watch requires a provider")}
+		}
+		store, err := open(ctx, cmd)
+		if err != nil {
+			return err
+		}
+		dataDir := filepath.Dir(store.Path())
+		saved, readErr := store.List(ctx)
+		closeErr := store.Close()
+		if readErr != nil {
+			return &executionError{readErr}
+		}
+		if closeErr != nil {
+			return &executionError{closeErr}
+		}
+		if len(saved) == 0 {
+			return fmt.Errorf("watchlist is empty; add a registration or hex target first")
+		}
+		used := 0
+		scheduler, err := tracking.New(timedSource{source: source, timeout: *timeout, onAttempt: func() { used++ }}, clock, tracking.Config{Interval: interval, MaxRequests: maxRequests}, saved)
+		if err != nil {
+			return err
+		}
+		observer, err := tracking.NewObserver(staleAfter)
+		if err != nil {
+			return err
+		}
+		var archive *history.Store
+		if record {
+			archive, err = history.Open(ctx, dataDir)
+			if err != nil {
+				return &executionError{err}
+			}
+			defer archive.Close()
+		}
+		budget := scheduler.Plan()
+		now := func() time.Time {
+			if clock != nil {
+				return clock.Now().UTC()
+			}
+			return time.Now().UTC()
+		}
+		event := func(kind string, at time.Time) watchEvent {
+			return watchEvent{Type: kind, At: at, RequestsPerCycle: budget.RequestsPerCycle, RequestsRemaining: budget.RequestsRemaining, RequestsUsed: maxRequests - budget.RequestsRemaining}
+		}
+		started := event("started", now())
+		if archive != nil {
+			started.HistoryDatabase = archive.Path()
+			started.HistoryRetentionSeconds = retention.Seconds()
+		}
+		started.IntervalSeconds = interval.Seconds()
+		started.StaleAfterSeconds = staleAfter.Seconds()
+		if err := write(started); err != nil {
+			return &executionError{err}
+		}
+		outputFailed := false
+		err = scheduler.Run(ctx, func(attempt tracking.Attempt) error {
+			budget = attempt.Budget
+			observation, changed, err := observer.Observe(attempt)
+			if err != nil {
+				return err
+			}
+			if archive != nil && observation.Failure == nil {
+				if _, err := archive.Record(ctx, observation, retention); err != nil {
+					return fmt.Errorf("record history: %w", err)
+				}
+			}
+			if changed || present != nil {
+				kind := "observation"
+				if observation.Failure != nil {
+					kind = "provider_error"
+				}
+				update := event(kind, attempt.At)
+				update.Observation = &observation
+				if err := write(update); err != nil {
+					outputFailed = true
+					return err
+				}
+			}
+			if err := write(event("progress", attempt.At)); err != nil {
+				outputFailed = true
+				return err
+			}
+			return nil
+		})
+		if outputFailed {
+			return &executionError{err}
+		}
+		budget.RequestsRemaining = maxRequests - used
+		stopped := event("stopped", now())
+		stopped.Reason = "budget_exhausted"
+		if err != nil {
+			stopped.Reason = "error"
+			if errors.Is(err, context.Canceled) {
+				stopped.Reason = "canceled"
+			} else if errors.Is(err, context.DeadlineExceeded) {
+				stopped.Reason = "deadline"
+			} else {
+				var failure *provider.Error
+				if errors.As(err, &failure) {
+					stopped.Reason = "provider_error"
+				}
+			}
+		}
+		if writeErr := write(stopped); writeErr != nil {
+			return &executionError{writeErr}
+		}
+		if err != nil {
+			return &executionError{err}
+		}
+		return nil
+	}
 	command := &cobra.Command{Use: "run", Short: "Poll saved targets with a finite request budget; stop when this process exits", Args: cobra.NoArgs,
 		Example: "  sky watch run --interval 5m --max-requests 100\n  sky watch run --interval 5m --max-requests 10 --stale-after 1m --json\n  sky watch run --interval 5m --max-requests 10 --record --history-retention 168h",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if interval <= 0 || maxRequests <= 0 || staleAfter <= 0 || *timeout <= 0 {
-				return fmt.Errorf("interval, max-requests, stale-after and timeout must be positive")
-			}
-			if retention <= 0 {
-				return fmt.Errorf("history-retention must be positive")
-			}
-			if cmd.Flags().Changed("history-retention") && !record {
-				return fmt.Errorf("history-retention requires --record")
-			}
-			if source == nil {
-				return &executionError{fmt.Errorf("watch requires a provider")}
-			}
-			store, err := open(cmd)
-			if err != nil {
-				return err
-			}
-			dataDir := filepath.Dir(store.Path())
-			saved, readErr := store.List(cmd.Context())
-			closeErr := store.Close()
-			if readErr != nil {
-				return &executionError{readErr}
-			}
-			if closeErr != nil {
-				return &executionError{closeErr}
-			}
-			if len(saved) == 0 {
-				return fmt.Errorf("watchlist is empty; add a registration or hex target first")
-			}
-			used := 0
-			scheduler, err := tracking.New(timedSource{source: source, timeout: *timeout, onAttempt: func() { used++ }}, clock, tracking.Config{Interval: interval, MaxRequests: maxRequests}, saved)
-			if err != nil {
-				return err
-			}
-			observer, err := tracking.NewObserver(staleAfter)
-			if err != nil {
-				return err
-			}
-			var archive *history.Store
-			if record {
-				archive, err = history.Open(cmd.Context(), dataDir)
-				if err != nil {
-					return &executionError{err}
-				}
-				defer archive.Close()
-			}
-			budget := scheduler.Plan()
-			now := func() time.Time {
-				if clock != nil {
-					return clock.Now().UTC()
-				}
-				return time.Now().UTC()
+			if present != nil {
+				return present(cmd, args, func(ctx context.Context, write func(watchEvent) error) error {
+					return run(ctx, cmd, write)
+				})
 			}
 			encoder := json.NewEncoder(cmd.OutOrStdout())
-			write := func(event watchEvent) error {
+			return run(cmd.Context(), cmd, func(event watchEvent) error {
 				if *asJSON {
 					return encoder.Encode(event)
 				}
 				return renderWatchEvent(cmd, event)
-			}
-			event := func(kind string, at time.Time) watchEvent {
-				return watchEvent{Type: kind, At: at, RequestsPerCycle: budget.RequestsPerCycle, RequestsRemaining: budget.RequestsRemaining, RequestsUsed: maxRequests - budget.RequestsRemaining}
-			}
-			started := event("started", now())
-			if archive != nil {
-				started.HistoryDatabase = archive.Path()
-				started.HistoryRetentionSeconds = retention.Seconds()
-			}
-			started.IntervalSeconds = interval.Seconds()
-			started.StaleAfterSeconds = staleAfter.Seconds()
-			if err := write(started); err != nil {
-				return &executionError{err}
-			}
-			outputFailed := false
-			err = scheduler.Run(cmd.Context(), func(attempt tracking.Attempt) error {
-				budget = attempt.Budget
-				observation, changed, err := observer.Observe(attempt)
-				if err != nil {
-					return err
-				}
-				if archive != nil && observation.Failure == nil {
-					if _, err := archive.Record(cmd.Context(), observation, retention); err != nil {
-						return fmt.Errorf("record history: %w", err)
-					}
-				}
-				if changed {
-					kind := "observation"
-					if observation.Failure != nil {
-						kind = "provider_error"
-					}
-					update := event(kind, attempt.At)
-					update.Observation = &observation
-					if err := write(update); err != nil {
-						outputFailed = true
-						return err
-					}
-				}
-				if err := write(event("progress", attempt.At)); err != nil {
-					outputFailed = true
-					return err
-				}
-				return nil
 			})
-			if outputFailed {
-				return &executionError{err}
-			}
-			budget.RequestsRemaining = maxRequests - used
-			stopped := event("stopped", now())
-			stopped.Reason = "budget_exhausted"
-			if err != nil {
-				stopped.Reason = "error"
-				if errors.Is(err, context.Canceled) {
-					stopped.Reason = "canceled"
-				} else if errors.Is(err, context.DeadlineExceeded) {
-					stopped.Reason = "deadline"
-				} else {
-					var failure *provider.Error
-					if errors.As(err, &failure) {
-						stopped.Reason = "provider_error"
-					}
-				}
-			}
-			if writeErr := write(stopped); writeErr != nil {
-				return &executionError{writeErr}
-			}
-			if err != nil {
-				return &executionError{err}
-			}
-			return nil
 		}}
 	command.Flags().BoolVar(&record, "record", false, "Save successful lookup snapshots in local history.db")
 	command.Flags().DurationVar(&retention, "history-retention", 30*24*time.Hour, "Keep first local snapshot encounters for this duration while recording")
 	command.Flags().DurationVar(&interval, "interval", 5*time.Minute, "Minimum interval between cycle starts")
 	command.Flags().IntVar(&maxRequests, "max-requests", 0, "Required per-run lookup budget, including failed attempts")
 	command.Flags().DurationVar(&staleAfter, "stale-after", time.Minute, "Position age threshold, evaluated at each completed lookup")
-	_ = command.MarkFlagRequired("max-requests")
+	if present == nil {
+		_ = command.MarkFlagRequired("max-requests")
+	}
 	return command
 }
 
