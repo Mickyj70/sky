@@ -74,7 +74,7 @@ func loadDaemonDashboard(ctx context.Context, dir string, store *storage.DaemonS
 			snapshot.observations = append(snapshot.observations, &observation)
 		}
 	}
-	snapshot.running, snapshot.err = daemonRunning(ctx, dir)
+	snapshot.running, snapshot.err = storage.DaemonRunning(ctx, dir)
 	return snapshot
 }
 
