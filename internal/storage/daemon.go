@@ -28,27 +28,9 @@ type DaemonStore struct {
 }
 
 func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return nil, err
-	}
-	path, err := filepath.Abs(filepath.Join(dir, DaemonFilename))
+	path, err := daemonFile(dir, DaemonFilename)
 	if err != nil {
 		return nil, err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
-	if err == nil {
-		if err := file.Close(); err != nil {
-			return nil, err
-		}
-	} else if !errors.Is(err, os.ErrExist) {
-		return nil, err
-	}
-	info, err := os.Lstat(path)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("daemon database must be a regular file: %s", path)
 	}
 	db, err := connect(path, false)
 	if err != nil {
@@ -59,6 +41,57 @@ func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
 		return nil, fmt.Errorf("open daemon database: %w", err)
 	}
 	return &DaemonStore{db: db}, nil
+}
+
+// LockDaemon holds a SQLite writer lock in a separate file for the life of
+// the runner. The operating system releases it if the process exits.
+func LockDaemon(ctx context.Context, dir string) (func() error, error) {
+	path, err := daemonFile(dir, "daemon-lock.db")
+	if err != nil {
+		return nil, err
+	}
+	db, err := connect(path, false)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := db.ExecContext(ctx, "PRAGMA busy_timeout=0"); err != nil {
+		db.Close()
+		return nil, err
+	}
+	// Keep the lock until the runner has joined its in-flight work, including
+	// when the caller cancels its context to initiate shutdown.
+	tx, err := db.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("acquire daemon lock: %w", err)
+	}
+	return func() error { return errors.Join(tx.Rollback(), db.Close()) }, nil
+}
+
+func daemonFile(dir, name string) (string, error) {
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return "", err
+	}
+	path, err := filepath.Abs(filepath.Join(dir, name))
+	if err != nil {
+		return "", err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	if err == nil {
+		if err := file.Close(); err != nil {
+			return "", err
+		}
+	} else if !errors.Is(err, os.ErrExist) {
+		return "", err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("daemon database must be a regular file: %s", path)
+	}
+	return path, nil
 }
 
 func initializeDaemon(ctx context.Context, db *sql.DB) error {
