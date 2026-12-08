@@ -4,6 +4,10 @@ Version numbers identify source release candidates/releases; prototype checkpoin
 
 ## Unreleased
 
+## 1.1.0
+
+- Add a terminal dashboard for bounded live tracking and offline watch captures (#46).
+
 ## 1.0.0-rc.1
 
 - Preview the 1.x compatibility policy and validate native binary packaging and recovery against the prior binary prerelease.

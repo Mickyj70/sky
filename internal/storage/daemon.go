@@ -19,8 +19,6 @@ const (
 	daemonSchemaVersion = 1
 )
 
-var ErrDaemonLocked = errors.New("daemon already owns this data directory")
-
 type DaemonState struct {
 	Interval  time.Duration
 	Remaining int
@@ -33,9 +31,27 @@ type DaemonStore struct {
 }
 
 func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
-	path, err := daemonFile(dir, DaemonFilename)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return nil, err
+	}
+	path, err := filepath.Abs(filepath.Join(dir, DaemonFilename))
 	if err != nil {
 		return nil, err
+	}
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	if err == nil {
+		if err := file.Close(); err != nil {
+			return nil, err
+		}
+	} else if !errors.Is(err, os.ErrExist) {
+		return nil, err
+	}
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("daemon database must be a regular file: %s", path)
 	}
 	db, err := connect(path, false)
 	if err != nil {
@@ -46,61 +62,6 @@ func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
 		return nil, fmt.Errorf("open daemon database: %w", err)
 	}
 	return &DaemonStore{db: db}, nil
-}
-
-// LockDaemon holds a SQLite writer lock in a separate file for the life of
-// the runner. The operating system releases it if the process exits.
-func LockDaemon(ctx context.Context, dir string) (func() error, error) {
-	path, err := daemonFile(dir, "daemon-lock.db")
-	if err != nil {
-		return nil, err
-	}
-	db, err := connect(path, false)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := db.ExecContext(ctx, "PRAGMA busy_timeout=0"); err != nil {
-		db.Close()
-		return nil, err
-	}
-	// Keep the lock until the runner has joined its in-flight work, including
-	// when the caller cancels its context to initiate shutdown.
-	tx, err := db.BeginTx(context.WithoutCancel(ctx), nil)
-	if err != nil {
-		db.Close()
-		var sqliteErr *sqlite.Error
-		if errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_BUSY {
-			return nil, fmt.Errorf("acquire daemon lock: %w", ErrDaemonLocked)
-		}
-		return nil, fmt.Errorf("acquire daemon lock: %w", err)
-	}
-	return func() error { return errors.Join(tx.Rollback(), db.Close()) }, nil
-}
-
-func daemonFile(dir, name string) (string, error) {
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return "", err
-	}
-	path, err := filepath.Abs(filepath.Join(dir, name))
-	if err != nil {
-		return "", err
-	}
-	file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
-	if err == nil {
-		if err := file.Close(); err != nil {
-			return "", err
-		}
-	} else if !errors.Is(err, os.ErrExist) {
-		return "", err
-	}
-	info, err := os.Lstat(path)
-	if err != nil {
-		return "", err
-	}
-	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("daemon database must be a regular file: %s", path)
-	}
-	return path, nil
 }
 
 func initializeDaemon(ctx context.Context, db *sql.DB) error {
@@ -138,16 +99,6 @@ func initializeDaemon(ctx context.Context, db *sql.DB) error {
 		return fmt.Errorf("database is not a Sky daemon database")
 	case version != daemonSchemaVersion:
 		return fmt.Errorf("unsupported daemon schema %d", version)
-	}
-	// The daemon database is new in v1.2. Initialize the latest-observation
-	// table as well when opening databases produced by earlier development builds.
-	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS daemon_latest (
-		kind TEXT NOT NULL CHECK (kind IN ('registration','hex')),
-		identifier TEXT NOT NULL,
-		payload BLOB NOT NULL,
-		PRIMARY KEY (kind, identifier)
-	) STRICT, WITHOUT ROWID`); err != nil {
-		return err
 	}
 	rows, err := tx.QueryContext(ctx, "SELECT interval_ns, remaining, next_poll_ns, retry_at_ns FROM daemon_state LIMIT 0")
 	if err != nil {
@@ -222,29 +173,4 @@ func (s *DaemonStore) RecordCooldown(ctx context.Context, retryAt time.Time) err
 	_, err := s.db.ExecContext(ctx, `UPDATE daemon_state SET retry_at_ns = ?
 		WHERE id = 1 AND (retry_at_ns IS NULL OR retry_at_ns < ?)`, retryAt.UnixNano(), retryAt.UnixNano())
 	return err
-}
-
-// SaveObservation replaces the last known observation for one target. The
-// history database remains independent and optional.
-func (s *DaemonStore) SaveObservation(ctx context.Context, kind Kind, identifier string, payload []byte) error {
-	_, err := s.db.ExecContext(ctx, `INSERT INTO daemon_latest(kind, identifier, payload) VALUES(?, ?, ?)
-		ON CONFLICT(kind, identifier) DO UPDATE SET payload = excluded.payload`, kind, identifier, payload)
-	return err
-}
-
-func (s *DaemonStore) LatestObservations(ctx context.Context) ([][]byte, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT payload FROM daemon_latest ORDER BY kind, identifier")
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var payloads [][]byte
-	for rows.Next() {
-		var payload []byte
-		if err := rows.Scan(&payload); err != nil {
-			return nil, err
-		}
-		payloads = append(payloads, payload)
-	}
-	return payloads, rows.Err()
 }
