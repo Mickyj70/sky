@@ -32,7 +32,7 @@ Initial planning and the prototype were committed directly to establish the base
 
 ## Local checks
 
-Requires Go 1.24+. CI runs the minimum version plus current stable Go on Linux. Cross-platform runtime support will be verified before the distribution milestone promises it.
+Requires Go 1.24+. Pull requests and pushes to main run Go checks on Linux, native smoke tests on Linux and Windows, and an Apple Silicon cross-build. Release tags run native smoke and packaging on all three platforms before publication. To request native macOS coverage on a branch, run the CI workflow manually from GitHub Actions.
 
 ```sh
 gofmt -l cmd internal
