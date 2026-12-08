@@ -73,6 +73,10 @@ Supervised start and stop use a macOS user launch agent. It continues after the 
 
 The background tracker can record observed region entries, exits, and altitude crossings in a local inbox. See the [alert guide](docs/ALERTS.md) for rule examples and inbox polling.
 
+## Historical replay and analytics in development
+
+Use `sky replay --registration G-VBEL --since 24h --play` to inspect recorded movement, or `sky analytics --since 24h` for local traffic summaries. Both commands run offline. See the [history guide](docs/HISTORY.md#replay-and-analytics-in-development) for controls, counting rules, and limits.
+
 ## Commands
 
 ```sh

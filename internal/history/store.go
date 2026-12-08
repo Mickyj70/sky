@@ -91,7 +91,21 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 	}
 	return openFile(ctx, path)
 }
+
+// OpenReadOnly opens an existing archive without creating or initializing it.
+func OpenReadOnly(ctx context.Context, dir string) (*Store, error) {
+	path, err := filepath.Abs(filepath.Join(dir, Filename))
+	if err != nil {
+		return nil, err
+	}
+	return openFileMode(ctx, path, true)
+}
+
 func openFile(ctx context.Context, path string) (*Store, error) {
+	return openFileMode(ctx, path, false)
+}
+
+func openFileMode(ctx context.Context, path string, readonly bool) (*Store, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -99,7 +113,7 @@ func openFile(ctx context.Context, path string) (*Store, error) {
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("history database must be a regular file")
 	}
-	db, err := connect(path, false)
+	db, err := connect(path, readonly)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +131,7 @@ func openFile(ctx context.Context, path string) (*Store, error) {
 		return fail(err)
 	}
 	app, version, err := identity(ctx, tx)
-	if err == nil && (app != 0 || version != 0) {
+	if err == nil && (readonly || app != 0 || version != 0) {
 		err = validate(ctx, tx)
 		tx.Rollback()
 		if err != nil {

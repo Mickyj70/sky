@@ -92,3 +92,16 @@ sky history prune --before 2026-10-01T00:00:00Z --apply --json
 The first command previews only. `--apply` deletes all targets' encounters strictly before the cutoff. The cutoff must be an absolute RFC3339 timestamp with timezone. JSON reports `database`, UTC `before`, `applied`, `matched`, and `deleted`. In apply mode, count and deletion occur in one immediate transaction; failures roll back. Preview is a separate read transaction, so its count can differ from a later apply if another process writes/prunes in between. Saved targets are never pruned. Pages are reused rather than shrinking the file. A verified pre-prune snapshot is the recovery path for intentional deletion.
 
 These commands use existing schema-1 tables/indexes. No migration or new dependency is introduced; the earlier recording binary can still manage this schema. Separate M2 release validation must verify cross-version history recovery before any stable compatibility promise.
+
+## Replay and analytics in development
+
+Use `sky replay --registration G-VBEL --since 24h` to inspect a single saved target offline. Use `--hex` for a target recorded by ICAO hex and `--json` to include the original observation payload and source attribution. The command opens an existing archive read-only.
+
+Frames follow local encounter time, with the snapshot key resolving ties. They retain provider snapshot timestamps and observation states. `--gap-after` marks intervals longer than the threshold within each page and defaults to ten minutes. The first frame of a page has no preceding gap value. Use `--offset` for the next page on an unchanged archive. The timeline does not interpolate positions across gaps.
+
+
+Add `--play` to open the interactive player. It starts paused. Use Space to play or pause, Left and Right to seek by frame, Home and End to jump within the page, and Plus or Minus to change speed. Tab switches between the observation, recent route points, and altitude readings. Playback follows encounter time at the selected speed. Missing and stale observations stay visible at their original timestamps.
+
+Run `sky analytics --since 24h --json` for an offline summary over the same inclusive/exclusive encounter bounds. Analytics count one sample per provider, provider snapshot time, and valid ICAO hex. When snapshot time is absent, retrieval time is used. If two saved target aliases captured the same sample, the first encounter in time/key order is counted. Aircraft without a valid ICAO hex are outside these sample counts.
+
+The position grid counts recorded coordinates in one-degree cells, identified by their southwest corner. Counts reflect collected observations and coverage. Altitude bands use numeric barometric feet with separate bins for ground and unknown. Callsign groups are observed three-letter prefixes followed by a digit, with unmatched callsigns reported as unknown. The scan uses a consistent SQLite snapshot and reports an error for windows exceeding 50,000 records or 200,000 deduplicated samples.

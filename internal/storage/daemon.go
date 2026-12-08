@@ -51,6 +51,24 @@ func OpenDaemon(ctx context.Context, dir string) (*DaemonStore, error) {
 // LockDaemon holds a SQLite writer lock in a separate file for the life of
 // the runner. The operating system releases it if the process exits.
 func LockDaemon(ctx context.Context, dir string) (func() error, error) {
+	// Read-side status probes take the same lock briefly. Give those probes
+	// time to finish so a status command cannot derail a concurrent start.
+	return lockDaemon(ctx, dir, 500)
+}
+
+// DaemonRunning checks ownership without waiting for a running tracker.
+func DaemonRunning(ctx context.Context, dir string) (bool, error) {
+	unlock, err := lockDaemon(ctx, dir, 0)
+	if errors.Is(err, ErrDaemonLocked) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, unlock()
+}
+
+func lockDaemon(ctx context.Context, dir string, waitMillis int) (func() error, error) {
 	path, err := secureDatabaseFile(dir, "daemon-lock.db")
 	if err != nil {
 		return nil, err
@@ -59,7 +77,7 @@ func LockDaemon(ctx context.Context, dir string) (func() error, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := db.ExecContext(ctx, "PRAGMA busy_timeout=0"); err != nil {
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout=%d", waitMillis)); err != nil {
 		db.Close()
 		return nil, err
 	}
