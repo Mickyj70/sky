@@ -28,7 +28,7 @@ Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later check
 | Target | Deliverable | Acceptance |
 | --- | --- | --- |
 | v1.1 | Terminal dashboard | Show observation freshness, failures and remaining requests in offline captures and bounded live polling. |
-| v1.2 | Background tracking | Persist scheduling and request accounting across restarts. Let the dashboard attach to the tracker. |
+| v1.2 | [Background tracking](decisions/0005-background-tracking.md) | Persist scheduling and request accounting across restarts. Let the dashboard attach to the tracker. |
 | v1.3 | Geofencing and alerts | Detect observed region and altitude transitions, account for stale data, and deduplicate notifications across restarts. |
 | v1.4 | Historical replay and local analytics | Replay recorded tracks with explicit gaps and summarize observed traffic. |
 | v1.5 | Provider groundwork | Test provenance, failover and conflict handling with fixtures. Add live integrations only after reviewing coverage, cost and usage rights. |
