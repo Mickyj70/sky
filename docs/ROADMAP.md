@@ -45,7 +45,7 @@ Homebrew and Scoop can progress alongside v1.1. After geofencing, prototype a st
 
 ### v1.3 — Geofencing and alerts
 
-1. Define saved regions and rules. Start with circles and altitude thresholds, then add validated polygon boundaries if needed. Document coordinate units, inclusive boundaries, and freshness requirements.
+1. Define saved regions and rules. Ship circles and altitude thresholds first. Add validated polygon boundaries if usage warrants them. Document coordinate units, inclusive boundaries, and freshness requirements.
 2. Evaluate transitions against recorded observation fixtures. Define first-observation behavior and how stale, missing, and conflicting positions affect region entry and exit.
 3. Persist rule state and a delivery queue. Use stable event identifiers to deduplicate retries and restarts. Test recovery around event generation and delivery.
 4. Ship a local notification channel first. Add configurable external channels after retry, failure reporting, and secret handling are verified. Describe events as observed transitions.
