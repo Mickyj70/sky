@@ -4,6 +4,10 @@ Version numbers identify source release candidates/releases; prototype checkpoin
 
 ## Unreleased
 
+## 1.2.0
+
+- Add durable background tracking, supervised macOS start and stop, and read-only dashboard attachment (#52, #55).
+
 ## 1.1.0
 
 - Add a terminal dashboard for bounded live tracking and offline watch captures (#46).
