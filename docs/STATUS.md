@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-07. Current focus: **stable 1.0 acceptance**. The [published 1.0 release candidate](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1) includes native binaries for Linux amd64, Apple Silicon macOS, and Windows amd64.
+Updated: 2026-12-08. Current focus: **v1.1 terminal dashboard**. The [published stable 1.0 release](https://github.com/Mickyj70/sky/releases/tag/v1.0.0) includes native binaries for Linux amd64, Apple Silicon macOS, and Windows amd64.
 
 ## What is complete
 
@@ -27,8 +27,8 @@ See [history guide](HISTORY.md), [history decision](decisions/0003-observation-h
 
 ## What remains, in order
 
-1. Finish the [stable release checklist](RELEASE_CHECKLIST.md), including acceptance of the [proposed 1.x compatibility policy](COMPATIBILITY.md) and install, upgrade, and recovery checks.
-2. Review candidate feedback and decide when to publish stable 1.0.
+1. Review the v1.1 dashboard with live tracking and offline capture inspection.
+2. Design v1.2 background tracking around persistent scheduling and shared request accounting.
 
 Parallel work: Windows PowerShell contributor instructions are still open in issue #11 / PR #15. This does not block the watch implementation.
 

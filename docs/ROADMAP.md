@@ -1,6 +1,6 @@
 # Sky roadmap
 
-Status: delivery plan through stable 1.0. Updated 2026-12-07.
+Status: Stable 1.0 is published. The next phase adds local tracking and analysis. Updated 2026-12-08.
 
 ## Product goal
 
@@ -19,9 +19,21 @@ The Go CLI supports live aircraft and regional airline lookups, saved SQLite wat
 | M2 local history | Complete | Source candidate `v0.3.0-rc.1` |
 | M3 provider evaluation and offline flight model | Complete | #27 and PR #30; commercial integration deferred under the $0 provider budget |
 | M4 binary distribution | Prerelease shipped | Native packages and checksums for Linux amd64, macOS arm64, and Windows amd64 |
-| M5 stable 1.0 | Release candidate published | [`v1.0.0-rc.1`](https://github.com/Mickyj70/sky/releases/tag/v1.0.0-rc.1); finish [stable-release acceptance](RELEASE_CHECKLIST.md) |
+| M5 stable 1.0 | Published | [`v1.0.0`](https://github.com/Mickyj70/sky/releases/tag/v1.0.0) |
 
 Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later checkpoints are annotated Git tags; see RECOVERY for code and data rollback.
+
+## After 1.0
+
+| Target | Deliverable | Acceptance |
+| --- | --- | --- |
+| v1.1 | Terminal dashboard | Show observation freshness, failures and remaining requests in offline captures and bounded live polling. |
+| v1.2 | Background tracking | Persist scheduling and request accounting across restarts. Let the dashboard attach to the tracker. |
+| v1.3 | Geofencing and alerts | Detect observed region and altitude transitions, account for stale data, and deduplicate notifications across restarts. |
+| v1.4 | Historical replay and local analytics | Replay recorded tracks with explicit gaps and summarize observed traffic. |
+| v1.5 | Provider groundwork | Test provenance, failover and conflict handling with fixtures. Add live integrations only after reviewing coverage, cost and usage rights. |
+
+Homebrew and Scoop can progress alongside v1.1. After geofencing, prototype a standalone Rust ADS-B decoder and use recorded frames to benchmark bounded ingestion. Hosted APIs, distributed storage and a web dashboard depend on measured workload, demand for remote access and redistribution rights. The provider budget remains $0/month.
 
 ## Delivery sequence
 
@@ -176,9 +188,9 @@ Exit criteria:
 - Recovery from a failed code release and a failed database migration has been demonstrated.
 - No known data-loss, credential-leakage, or budget-overrun defect remains open.
 
-## What we defer
+## Deferred infrastructure
 
-A web dashboard, hosted multi-user service, mobile app, raw ADS-B decoding, full global fleet ingestion, and external notification integrations are outside the first delivery sequence. Reconsider only after the CLI tracking workflow works well and there is a concrete use case.
+A web dashboard, hosted multi-user service, mobile app, raw ADS-B decoding, full global fleet ingestion, and external notification integrations were outside the stable 1.0 scope. Reconsider only after the CLI tracking workflow works well and there is a concrete use case.
 
 ## Planning rules
 
