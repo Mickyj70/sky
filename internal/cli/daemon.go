@@ -111,6 +111,12 @@ func daemonCommand(asJSON *bool, source provider.Source, timeout *time.Duration,
 			if err != nil {
 				return &executionError{err}
 			}
+			var alerts *storage.AlertStore
+			defer func() {
+				if alerts != nil {
+					alerts.Close()
+				}
+			}()
 			encoder := json.NewEncoder(cmd.OutOrStdout())
 			observe := func(attempt tracking.Attempt) error {
 				observation, changed, err := observer.Observe(attempt)
@@ -123,6 +129,17 @@ func daemonCommand(asJSON *bool, source provider.Source, timeout *time.Duration,
 				}
 				if err := state.SaveObservation(ctx, storage.Kind(observation.Target.Kind), observation.Target.Identifier, payload); err != nil {
 					return err
+				}
+				if alerts == nil {
+					alerts, err = storage.OpenAlerts(ctx, dir, false)
+					if err != nil {
+						return err
+					}
+				}
+				if alerts != nil {
+					if err := alerts.Apply(ctx, tracking.AlertSample(observation, time.Minute)); err != nil {
+						return fmt.Errorf("evaluate alerts: %w", err)
+					}
 				}
 				if archive != nil && observation.Failure == nil {
 					if _, err := archive.Record(ctx, observation, 30*24*time.Hour); err != nil {
