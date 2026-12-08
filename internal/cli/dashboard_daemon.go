@@ -44,7 +44,7 @@ func attachDashboard(cmd *cobra.Command, dir string) error {
 	model := &dashboard{refresh: func() tea.Msg { return load() }}
 	model.setDaemonSnapshot(load())
 	_, err = dashboardProgram(cmd, model).Run()
-	return dashboardTerminalError(cmd.Context(), err)
+	return terminalProgramError(cmd.Context(), err)
 }
 
 func loadDaemonDashboard(ctx context.Context, dir string, store *storage.DaemonStore, targets *storage.Store) daemonDashboardSnapshot {

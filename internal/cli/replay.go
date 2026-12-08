@@ -18,6 +18,8 @@ func replayCommand(asJSON *bool) *cobra.Command {
 	var dataDir, registration, hex, since, until string
 	var filter history.Filter
 	var gapAfter time.Duration
+	var play bool
+	var speed float64
 	cmd := &cobra.Command{Use: "replay", Short: "Inspect a saved aircraft's local observation timeline", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			flags := cmd.Flags()
@@ -28,6 +30,15 @@ func replayCommand(asJSON *bool) *cobra.Command {
 			request.Kind, request.Identifier = storage.Registration, registration
 			if flags.Changed("hex") {
 				request.Kind, request.Identifier = storage.Hex, hex
+			}
+			if play && *asJSON {
+				return fmt.Errorf("--play requires terminal output")
+			}
+			if !play && flags.Changed("speed") {
+				return fmt.Errorf("--speed requires --play")
+			}
+			if !(speed >= minReplaySpeed && speed <= maxReplaySpeed) {
+				return fmt.Errorf("speed must be between %g and %g", minReplaySpeed, maxReplaySpeed)
 			}
 			if gapAfter <= 0 {
 				return fmt.Errorf("gap-after must be positive")
@@ -67,6 +78,9 @@ func replayCommand(asJSON *bool) *cobra.Command {
 			if err != nil {
 				return &executionError{err}
 			}
+			if play {
+				return playReplay(cmd, page, speed)
+			}
 			var out bytes.Buffer
 			if *asJSON {
 				err = json.NewEncoder(&out).Encode(page)
@@ -89,6 +103,8 @@ func replayCommand(asJSON *bool) *cobra.Command {
 	cmd.Flags().DurationVar(&gapAfter, "gap-after", 10*time.Minute, "Mark longer intervals between frames as gaps")
 	cmd.Flags().IntVar(&filter.Limit, "limit", 100, "Maximum frames to show")
 	cmd.Flags().IntVar(&filter.Offset, "offset", 0, "Frames to skip in encounter order")
+	cmd.Flags().BoolVar(&play, "play", false, "Open the interactive offline player")
+	cmd.Flags().Float64Var(&speed, "speed", 1, "Initial playback multiplier (0.25–64) when using --play")
 	return cmd
 }
 

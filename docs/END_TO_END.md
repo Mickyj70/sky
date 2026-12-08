@@ -1,6 +1,14 @@
 # End-to-end release acceptance
 
-Run this workflow for the v1.4 candidate after replay controls and local analytics are complete. Record the candidate commit, Go version, platform, fixture revision, and each scenario's result. Keep the evidence with the release validation report.
+Run this workflow for the v1.4 release candidate. Record the candidate commit, Go version, platform, fixture revision, and each scenario's result. Keep the evidence with the release validation report.
+
+```sh
+go test ./cmd/sky -run '^TestTrackingToReplayEndToEnd$' -count=1 -v
+go test ./internal/history -run '^$' -bench '^BenchmarkSummary10000Records$' -benchtime=3x
+python3 scripts/validate_release.py --history-baseline-ref v0.5.0-rc.1 --report release-validation.json
+```
+
+The subprocess test checks backup and restore with the candidate. The separate release validator builds the prior source baseline and rehearses cross-version rollback.
 
 ## Fixture journey
 

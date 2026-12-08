@@ -174,7 +174,7 @@ func newWithClock(source provider.Source, clock tracking.Clock) *cobra.Command {
 		}
 		return cmd
 	}
-	root.AddCommand(alertCommand(&asJSON), daemonCommand(&asJSON, source, &timeout, clock), dashboardCommand(&asJSON, source, &timeout, clock), historyCommand(&asJSON), replayCommand(&asJSON), plane, callsign, area(false), area(true), watchCommand(&asJSON, source, &timeout, clock))
+	root.AddCommand(analyticsCommand(&asJSON), alertCommand(&asJSON), daemonCommand(&asJSON, source, &timeout, clock), dashboardCommand(&asJSON, source, &timeout, clock), historyCommand(&asJSON), replayCommand(&asJSON), plane, callsign, area(false), area(true), watchCommand(&asJSON, source, &timeout, clock))
 	return root
 }
 
