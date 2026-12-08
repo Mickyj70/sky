@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: [v1.0.0-rc.1, v1.0.0, v1.1.0]
+    tags: [v1.0.0-rc.1, v1.0.0, v1.1.0, v1.3.0]
   pull_request:
   workflow_dispatch:
 
@@ -114,7 +114,7 @@ jobs:
           retention-days: 30
 
   publish-release:
-    if: github.event_name == 'push' && (github.ref == 'refs/tags/v1.0.0-rc.1' || github.ref == 'refs/tags/v1.0.0' || github.ref == 'refs/tags/v1.1.0')
+    if: github.event_name == 'push' && (github.ref == 'refs/tags/v1.0.0-rc.1' || github.ref == 'refs/tags/v1.0.0' || github.ref == 'refs/tags/v1.1.0' || github.ref == 'refs/tags/v1.3.0')
     needs: [checks, release-validation, native-smoke]
     runs-on: ubuntu-latest
     permissions:
