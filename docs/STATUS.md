@@ -1,6 +1,6 @@
 # Current project status
 
-Updated: 2026-12-08. Current focus: **v1.1 publication and v1.2 background-tracking design**. The [published stable 1.0 release](https://github.com/Mickyj70/sky/releases/tag/v1.0.0) includes native binaries for Linux amd64, Apple Silicon macOS, and Windows amd64.
+Updated: 2026-12-08. Current focus: **v1.1 publication and v1.2 background-tracking acceptance**. The [published stable 1.0 release](https://github.com/Mickyj70/sky/releases/tag/v1.0.0) includes native binaries for Linux amd64, Apple Silicon macOS, and Windows amd64.
 
 ## What is complete
 
@@ -28,7 +28,7 @@ See [history guide](HISTORY.md), [history decision](decisions/0003-observation-h
 ## What remains, in order
 
 1. Publish v1.1 with the merged live dashboard and offline capture viewer from PR #46. See [release tracking](https://github.com/Mickyj70/sky/issues/47).
-2. Review the [v1.2 background-tracking design](decisions/0005-background-tracking.md), then implement the durable request allowance and cooldown state.
+2. Review the [v1.2 background-tracking stack](ROADMAP.md#v12--background-tracking). It adds durable request accounting, supervised macOS start and stop, and dashboard attachment. Local macOS checks passed start, stop, duplicate-start rejection, and launchd crash restart with the same request allowance. Go 1.24, race checks, and CGO-free builds for Linux, macOS, and Windows passed. Merge the stack and verify native CI packaging before tagging v1.2.
 
 Parallel work: Windows PowerShell contributor instructions are still open in issue #11 / PR #15. This does not block the watch implementation.
 

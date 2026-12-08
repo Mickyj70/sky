@@ -139,6 +139,16 @@ func initializeDaemon(ctx context.Context, db *sql.DB) error {
 	case version != daemonSchemaVersion:
 		return fmt.Errorf("unsupported daemon schema %d", version)
 	}
+	// The daemon database is new in v1.2. Initialize the latest-observation
+	// table as well when opening databases produced by earlier development builds.
+	if _, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS daemon_latest (
+		kind TEXT NOT NULL CHECK (kind IN ('registration','hex')),
+		identifier TEXT NOT NULL,
+		payload BLOB NOT NULL,
+		PRIMARY KEY (kind, identifier)
+	) STRICT, WITHOUT ROWID`); err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, "SELECT interval_ns, remaining, next_poll_ns, retry_at_ns FROM daemon_state LIMIT 0")
 	if err != nil {
 		return err
@@ -212,4 +222,29 @@ func (s *DaemonStore) RecordCooldown(ctx context.Context, retryAt time.Time) err
 	_, err := s.db.ExecContext(ctx, `UPDATE daemon_state SET retry_at_ns = ?
 		WHERE id = 1 AND (retry_at_ns IS NULL OR retry_at_ns < ?)`, retryAt.UnixNano(), retryAt.UnixNano())
 	return err
+}
+
+// SaveObservation replaces the last known observation for one target. The
+// history database remains independent and optional.
+func (s *DaemonStore) SaveObservation(ctx context.Context, kind Kind, identifier string, payload []byte) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO daemon_latest(kind, identifier, payload) VALUES(?, ?, ?)
+		ON CONFLICT(kind, identifier) DO UPDATE SET payload = excluded.payload`, kind, identifier, payload)
+	return err
+}
+
+func (s *DaemonStore) LatestObservations(ctx context.Context) ([][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT payload FROM daemon_latest ORDER BY kind, identifier")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var payloads [][]byte
+	for rows.Next() {
+		var payload []byte
+		if err := rows.Scan(&payload); err != nil {
+			return nil, err
+		}
+		payloads = append(payloads, payload)
+	}
+	return payloads, rows.Err()
 }

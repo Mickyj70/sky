@@ -94,6 +94,11 @@ func daemonCommand(asJSON *bool, source provider.Source, timeout *time.Duration,
 				return &executionError{fmt.Errorf("daemon requires a provider")}
 			}
 			ctx := cmd.Context()
+			state, err := storage.OpenDaemon(ctx, dir)
+			if err != nil {
+				return &executionError{err}
+			}
+			defer state.Close()
 			var archive *history.Store
 			if runRecord {
 				archive, err = history.Open(ctx, dir)
@@ -110,6 +115,13 @@ func daemonCommand(asJSON *bool, source provider.Source, timeout *time.Duration,
 			observe := func(attempt tracking.Attempt) error {
 				observation, changed, err := observer.Observe(attempt)
 				if err != nil {
+					return err
+				}
+				payload, err := json.Marshal(observation)
+				if err != nil {
+					return err
+				}
+				if err := state.SaveObservation(ctx, storage.Kind(observation.Target.Kind), observation.Target.Identifier, payload); err != nil {
 					return err
 				}
 				if archive != nil && observation.Failure == nil {
@@ -189,15 +201,19 @@ func readDaemonStatus(ctx context.Context, dir string) (daemonStatus, error) {
 	if !state.RetryAt.IsZero() {
 		status.RetryAt = &state.RetryAt
 	}
+	status.Running, err = daemonRunning(ctx, dir)
+	return status, err
+}
+
+func daemonRunning(ctx context.Context, dir string) (bool, error) {
 	unlock, err := storage.LockDaemon(ctx, dir)
 	if errors.Is(err, storage.ErrDaemonLocked) {
-		status.Running = true
-		return status, nil
+		return true, nil
 	}
 	if err != nil {
-		return status, err
+		return false, err
 	}
-	return status, unlock()
+	return false, unlock()
 }
 
 func writeDaemonStatus(cmd *cobra.Command, asJSON bool, status daemonStatus) error {
