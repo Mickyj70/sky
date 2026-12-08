@@ -37,7 +37,7 @@ type replayTick struct {
 
 func playReplay(cmd *cobra.Command, page history.ReplayPage, speed float64) error {
 	model := &replayPlayer{page: page, speed: speed}
-	program := tea.NewProgram(model, tea.WithContext(cmd.Context()), tea.WithInput(cmd.InOrStdin()), tea.WithOutput(cmd.OutOrStdout()))
+	program := terminalProgram(cmd, model)
 	_, err := program.Run()
 	return terminalProgramError(cmd.Context(), err)
 }
