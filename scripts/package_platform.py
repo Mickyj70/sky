@@ -15,6 +15,20 @@ def command(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+def module_notices(module, version, directory):
+    notices = [path for path in directory.iterdir()
+               if path.is_file() and path.name.upper().startswith(
+                   ("LICENSE", "COPYING", "NOTICE", "PATENTS", "COPYRIGHT"))]
+    # This Windows-only dependency declares its MIT license in the README shipped with v0.0.1.
+    if not notices and (module, version) == ("github.com/mattn/go-localereader", "v0.0.1"):
+        readme = directory / "README.md"
+        if readme.is_file():
+            notices.append(readme)
+    if not notices:
+        raise RuntimeError(f"No license notice for {module} {version}")
+    return sorted(notices)
+
+
 def package(binary, output):
     version = command(str(binary), "--version").removeprefix("sky version ")
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?", version):
@@ -24,7 +38,7 @@ def package(binary, output):
     output.mkdir(parents=True, exist_ok=True)
     archive = output / f"sky-v{version}-{target}-{revision[:12]}.zip"
     modules = command("go", "list", "-deps", "-f",
-                      "{{with .Module}}{{if not .Main}}{{.Path}} {{.Dir}}{{end}}{{end}}",
+                      "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}",
                       "./cmd/sky")
     goroot = Path(command("go", "env", "GOROOT"))
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
@@ -34,13 +48,8 @@ def package(binary, output):
         for name in ("LICENSE", "PATENTS"):
             bundle.write(goroot / name, f"licenses/Go/{name}")
         for entry in sorted(set(modules.splitlines()) - {""}):
-            module, directory = entry.split(" ", 1)
-            notices = [path for path in Path(directory).iterdir()
-                       if path.is_file() and path.name.upper().startswith(
-                           ("LICENSE", "COPYING", "NOTICE", "PATENTS", "COPYRIGHT"))]
-            if not notices:
-                raise RuntimeError(f"No license notice for {module}")
-            for path in sorted(notices):
+            module, module_version, directory = entry.split(" ", 2)
+            for path in module_notices(module, module_version, Path(directory)):
                 bundle.write(path, f"licenses/{module}/{path.name}")
         bundle.writestr("build.json", json.dumps({
             "version": version, "revision": revision, "target": target,
