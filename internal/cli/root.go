@@ -129,18 +129,43 @@ func newWithClock(source provider.Source, clock tracking.Clock) *cobra.Command {
 		cmd.Flags().Float64Var(&lon, "lon", 0, "Longitude (-180 to 180)")
 		cmd.Flags().Float64Var(&radius, "radius-km", 100, "Search radius in kilometres (maximum 463)")
 		cmd.Flags().BoolVar(&airborne, "airborne", false, "Include only aircraft reporting numeric barometric altitude")
-		var name string
+		var name, day, dataDir string
+		if !airline {
+			cmd.Args = cobra.MaximumNArgs(2)
+			cmd.Use = "nearby [PLACE] [DATE]"
+			cmd.Flags().StringVar(&day, "date", "", "Search local observations for a Nigerian state on YYYY-MM-DD or today")
+			cmd.Flags().StringVar(&dataDir, "data-dir", "", "History directory for dated lookup")
+		}
 		cmd.Flags().StringVar(&name, "state", "", "Named area: Abuja/FCT, Lagos or Heathrow")
 		cmd.RunE = func(cmd *cobra.Command, args []string) error {
 			selected := cmd.Flags().Changed("state")
 			placeName := name
-			if !airline && len(args) == 1 {
+			if !airline && len(args) > 0 {
 				if selected {
 					return fmt.Errorf("choose a place argument or --state")
 				}
 				selected, placeName = true, args[0]
 			}
 			hasLat, hasLon := cmd.Flags().Changed("lat"), cmd.Flags().Changed("lon")
+			if !airline && (len(args) == 2 || cmd.Flags().Changed("date")) {
+				if len(args) == 2 {
+					if cmd.Flags().Changed("date") {
+						return fmt.Errorf("choose a date argument or --date")
+					}
+					day = args[1]
+				}
+				if !selected || hasLat || hasLon || cmd.Flags().Changed("radius-km") || cmd.Flags().Changed("airborne") {
+					return fmt.Errorf("dated searches use a Nigerian state boundary; supply a place and date")
+				}
+				now := time.Now()
+				if clock != nil {
+					now = clock.Now()
+				}
+				return nearbyDate(cmd, asJSON, placeName, day, dataDir, now)
+			}
+			if !airline && cmd.Flags().Changed("data-dir") {
+				return fmt.Errorf("data-dir requires a dated lookup")
+			}
 			latitude, longitude := lat, lon
 			if selected {
 				if hasLat || hasLon {
@@ -174,7 +199,7 @@ func newWithClock(source provider.Source, clock tracking.Clock) *cobra.Command {
 		}
 		return cmd
 	}
-	root.AddCommand(analyticsCommand(&asJSON), alertCommand(&asJSON), daemonCommand(&asJSON, source, &timeout, clock), dashboardCommand(&asJSON, source, &timeout, clock), historyCommand(&asJSON), replayCommand(&asJSON), plane, callsign, area(false), area(true), watchCommand(&asJSON, source, &timeout, clock))
+	root.AddCommand(exploreCommand(&asJSON, source, &timeout), analyticsCommand(&asJSON), alertCommand(&asJSON), daemonCommand(&asJSON, source, &timeout, clock), dashboardCommand(&asJSON, source, &timeout, clock), historyCommand(&asJSON), replayCommand(&asJSON), plane, callsign, area(false), area(true), watchCommand(&asJSON, source, &timeout, clock))
 	if router, ok := source.(*provider.Router); ok {
 		root.AddCommand(providersCommand(&asJSON, router))
 	}

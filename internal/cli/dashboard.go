@@ -96,14 +96,15 @@ func dashboardProgram(cmd *cobra.Command, model *dashboard) *tea.Program {
 	return terminalProgram(cmd, model)
 }
 
-func terminalProgram(cmd *cobra.Command, model tea.Model) *tea.Program {
+func terminalProgram(cmd *cobra.Command, model tea.Model, options ...tea.ProgramOption) *tea.Program {
 	input := cmd.InOrStdin()
 	if file, ok := input.(term.File); runtime.GOOS == "windows" && ok && !term.IsTerminal(file.Fd()) {
 		// Bubble Tea uses the Windows console reader for stdin file handles.
 		// A redirected handle needs the generic stream reader.
 		input = struct{ io.Reader }{input}
 	}
-	return tea.NewProgram(model, tea.WithContext(cmd.Context()), tea.WithInput(input), tea.WithOutput(cmd.OutOrStdout()))
+	options = append(options, tea.WithContext(cmd.Context()), tea.WithInput(input), tea.WithOutput(cmd.OutOrStdout()))
+	return tea.NewProgram(model, options...)
 }
 
 func runLiveDashboard(cmd *cobra.Command, run watchRunner) error {
