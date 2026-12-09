@@ -73,6 +73,12 @@ Issue #6 introduces schema-versioned SQLite watchlists. See [WATCHLISTS.md](WATC
 
 Do not copy only the main `.db` file from a running WAL database. Restore requires a hard-link-capable filesystem for atomic no-overwrite publication. A killed restore can leave a hidden `.sky-restore-*.db` staging file; it does not replace your active database. Inspect any leftover staging files before removing them.
 
+## Candidate validation and schema-1 compatibility
+
+The source candidate `v0.2.0-rc.1` uses schema 1. Its [release validator](RELEASE_VALIDATION.md) builds clean source snapshots, exercises real command processes and verifies two-way reads/writes and recovery with the earlier `checkpoint/watchlists-review-2026-11-17`. Use the [candidate notes](releases/v0.2.0-rc.1.md) for limits and install instructions once its tag is published.
+
+This compatibility evidence applies to the recorded checkpoint and schema, not every past/future binary. It does not replace backups. Earlier checkpoints may lack `watch run`; preserve the current binary and check old command support before downgrading. Restore into a new directory and inspect the saved targets before switching.
+
 ## Release checklist
 
 - [ ] Acceptance criteria met; changelog and STATUS updated.
@@ -81,5 +87,13 @@ Do not copy only the main `.db` file from a running WAL database. Restore requir
 - [ ] Backup/restore and downgrade procedure exercised for data changes.
 - [ ] Version metadata matches the intended tag; binary smoke checks pass.
 - [ ] Release notes name limitations and the prior compatible version.
-- [ ] Annotated release tag and checksum-verified assets published.
+- [ ] Annotated tested candidate/release tag pushed; publish verified checksums when binary assets are distributed (M4).
 - [ ] Main and tags pushed; recovery point available off-machine.
+
+## M2 history is independent
+
+`watch backup/restore` handles saved targets only. Opt-in observations live in `history.db`; use `history backup/restore` for those snapshots. Back up both when both matter. Restoring either does not modify the other, and the snapshots are not one cross-database transaction. M1 binaries ignore history and keep reading unchanged schema-1 watchlists. Future history migrations require automatic verified pre-migration backups and transactional failure/recovery tests before release. See [HISTORY.md](HISTORY.md) and [ADR 0003](decisions/0003-observation-history.md).
+
+History queries and exports do not replace SQLite backups. Before `history prune --apply`, create a uniquely named `history backup` and verify it. Preview/apply counts can differ if another process records/prunes between the two commands. To undo deliberate pruning, restore the compatible snapshot into a destination with no existing history; saved watchlist targets are independent. See HISTORY.md for exact page and pruning semantics.
+
+The M2 validator now exercises both-way history snapshots/read-write compatibility against PR #23 commit `97d6db1`, post-prune restore, and independent restoration of history and watchlist databases. See RELEASE_VALIDATION.md for exact scope and report identity. These are unreleased compatible schema-1 checkpoints, not a guarantee for every binary or future schema.

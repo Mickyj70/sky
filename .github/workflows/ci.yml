@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: [v1.0.0-rc.1, v1.0.0, v1.1.0, v1.3.0, v1.4.0, v1.5.0]
   pull_request:
   workflow_dispatch:
 
@@ -41,3 +42,102 @@ jobs:
         run: go build -o bin/sky ./cmd/sky
       - name: Smoke check
         run: ./bin/sky --help
+      - name: Cross-build Apple Silicon binary
+        if: matrix.go == '1.24.x' && github.ref_type != 'tag' && github.event_name != 'workflow_dispatch'
+        env:
+          CGO_ENABLED: '0'
+          GOOS: darwin
+          GOARCH: arm64
+        run: go build -o bin/sky-darwin-arm64 ./cmd/sky
+
+  release-validation:
+    name: M1 and M2 release validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: true
+      - name: Validate clean source, watchlists and history recovery
+        run: python3 scripts/validate_release.py --history-baseline-ref v0.5.0-rc.1 --report "$RUNNER_TEMP/release-validation.json"
+      - name: Preserve validation evidence
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-validation
+          path: ${{ runner.temp }}/release-validation.json
+          if-no-files-found: error
+          retention-days: 30
+
+  native-smoke:
+    name: Native smoke (${{ matrix.platform }})
+    runs-on: ${{ fromJSON('{"linux-amd64":"ubuntu-latest","windows-amd64":"windows-latest","darwin-arm64":"macos-15"}')[matrix.platform] }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Leave the hosted Apple Silicon queue to releases and explicit requests.
+        platform: >-
+          ${{ fromJSON((github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+          && '["linux-amd64","windows-amd64","darwin-arm64"]'
+          || '["linux-amd64","windows-amd64"]') }}
+    env:
+      CGO_ENABLED: '0'
+      SKY_BINARY: ${{ matrix.platform == 'windows-amd64' && 'sky.exe' || 'sky' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.24.x'
+          cache: true
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Verify native target
+        shell: bash
+        run: test "$(go env GOOS)-$(go env GOARCH)" = "${{ matrix.platform }}"
+      - name: Test native behavior with offline fixtures
+        run: go test ./...
+      - name: Build native binary without CGO
+        run: go build -o bin/${{ env.SKY_BINARY }} ./cmd/sky
+      - name: Package and smoke-test the extracted binary
+        run: python scripts/package_platform.py bin/${{ env.SKY_BINARY }} packages
+      - name: Upload verified archive and checksum
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: sky-package-${{ matrix.platform }}
+          path: packages/*
+          if-no-files-found: error
+          retention-days: 30
+
+  publish-release:
+    if: github.event_name == 'push' && (github.ref == 'refs/tags/v1.0.0-rc.1' || github.ref == 'refs/tags/v1.0.0' || github.ref == 'refs/tags/v1.1.0' || github.ref == 'refs/tags/v1.3.0' || github.ref == 'refs/tags/v1.4.0' || github.ref == 'refs/tags/v1.5.0')
+    needs: [checks, release-validation, native-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sky-package-*
+          path: release-assets
+      - name: Verify release archives
+        run: python3 scripts/verify_release_assets.py release-assets "$(git rev-parse HEAD)" "$GITHUB_REF_NAME"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == v1.0.0-rc.1 ]]; then
+            release_flags=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" release-assets/sky-package-*/*.zip release-assets/sky-package-*/*.zip.sha256 \
+            --verify-tag "${release_flags[@]}" --title "Sky $GITHUB_REF_NAME" \
+            --notes-file "docs/releases/$GITHUB_REF_NAME.md"

@@ -1,6 +1,6 @@
 # Sky roadmap
 
-Status: draft delivery plan, grounded in the working prototype. Updated 2026-11-15.
+Status: Stable 1.0 is published. The next phase adds local tracking and analysis. Updated 2026-12-08.
 
 ## Product goal
 
@@ -10,15 +10,66 @@ The first usable product is a CLI. A hosted service becomes a separate decision 
 
 ## Where we are
 
-The prototype implements registration and ICAO hex lookup, broadcast callsign lookup, nearby search, regional operator-prefix filtering, table/JSON output, timeout/cancellation, and basic upstream error handling. Unit and local HTTP integration tests exist. Live smoke checks succeeded on 2026-11-15; they do not guarantee continuous provider coverage.
+The Go CLI supports live aircraft and regional airline lookups, saved SQLite watchlists, bounded polling, and opt-in local history with offline queries and JSON/CSV export. Main also supports searches by named location and local-day history filters (PR #41), and includes the Go 1.24-compatible SQLite update (PR #42).
 
-Not implemented: saved watchlists, recurring polling, caching, historical storage, complete airline fleets, scheduled flight lookup, notifications, or installable releases. The hardcoded CLI version is 0.1.0; no versioned public release has been made.
+| Work | Status | Evidence / next action |
+| --- | --- | --- |
+| M0 project foundation | Core complete | Windows PowerShell contributor guide remains open (#11 / PR #15) |
+| M1 saved tracking | Complete | Source candidate `v0.2.0-rc.1` |
+| M2 local history | Complete | Source candidate `v0.3.0-rc.1` |
+| M3 provider evaluation and offline flight model | Complete | #27 and PR #30; commercial integration deferred under the $0 provider budget |
+| M4 binary distribution | Prerelease shipped | Native packages and checksums for Linux amd64, macOS arm64, and Windows amd64 |
+| M5 stable 1.0 | Published | [`v1.0.0`](https://github.com/Mickyj70/sky/releases/tag/v1.0.0) |
 
-Prototype checkpoint: `checkpoint/prototype-2026-11-15`, commit `b0ff308`.
+Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later checkpoints are annotated Git tags; see RECOVERY for code and data rollback.
+
+## After 1.0
+
+| Target | Deliverable | Acceptance |
+| --- | --- | --- |
+| v1.1 | Terminal dashboard | Show observation freshness, failures and remaining requests in offline captures and bounded live polling. |
+| v1.2 | [Background tracking](decisions/0005-background-tracking.md) | Persist scheduling and request accounting across restarts. Let the dashboard attach to the tracker. |
+| v1.3 | Geofencing and alerts | Detect observed region and altitude transitions, account for stale data, and deduplicate notifications across restarts. |
+| v1.4 | Historical replay and local analytics | Replay recorded tracks with explicit gaps and summarize observed traffic. |
+| v1.5 | [Provider groundwork](PROVIDERS.md) | Test provenance, failover and conflict handling with fixtures. Add live integrations only after reviewing coverage, cost and usage rights. |
+
+Homebrew and Scoop can progress alongside v1.1. After geofencing, prototype a standalone Rust ADS-B decoder and use recorded frames to benchmark bounded ingestion. Hosted APIs, distributed storage and a web dashboard depend on measured workload, demand for remote access and redistribution rights. The provider budget remains $0/month.
+
+### v1.2 — Background tracking
+
+1. **Durable state.** Store the polling interval, next cycle, remaining allowance, and provider cooldown separately from the watchlist and history. Reserve each request before dispatch. Verify concurrent reservations and recovery after interruption.
+2. **Tracker lifecycle.** Give each data directory one tracker. Reuse the watch scheduler and reload saved targets each cycle. Verify cancellation during a lookup, a persisted retry deadline, and an exhausted budget that idles.
+3. **Supervision and CLI.** Add explicit configuration, foreground execution, local status, and macOS supervised start and stop. Exercise duplicate starts, terminal closure, failure restart, and graceful shutdown on native macOS.
+4. **Dashboard attachment.** Publish the latest observations locally and show the daemon running state, freshness, and remaining budget in the dashboard. Test with a fixture provider and assert that attaching adds zero lookups.
+5. **Release acceptance.** Verify history opt-in, recovery, and platform packaging. Document the first supported supervisor and how other platforms run the foreground command. Publish versioned archives and update the install guide.
+
+### v1.3 — Geofencing and alerts
+
+1. Define saved regions and rules. Ship circles and altitude thresholds first. Add validated polygon boundaries if usage warrants them. Document coordinate units, inclusive boundaries, and freshness requirements.
+2. Evaluate transitions against recorded observation fixtures. Define first-observation behavior and how stale, missing, and conflicting positions affect region entry and exit.
+3. Persist rule state and a delivery queue. Use stable event identifiers to deduplicate retries and restarts. Test recovery around event generation and delivery.
+4. Ship a local notification channel first. Add configurable external channels after retry, failure reporting, and secret handling are verified. Describe events as observed transitions.
+5. Add end-to-end fixtures for the daemon, rules, and delivery queue. Verify recovery and publish the feature with examples.
+
+### v1.4 — Historical replay and local analytics
+
+1. Define ordered playback from local recorded observations. Preserve timestamps and provenance, handle ties deterministically, and mark gaps and stale positions.
+2. Build replay controls for a target and time window with pause, seek, and adjustable speed. Add route and altitude views after the playback model passes fixtures.
+3. Add offline summaries for observed traffic density, altitude distribution, and operator activity. Document time zones, units, coverage, and how counts are derived.
+4. Validate playback and summaries against synthetic trips, duplicate snapshots, and empty or incomplete histories. Benchmark representative large local histories and keep archive recovery compatible.
+5. Package the replay and analytics commands with examples and verify that they operate offline.
+
+### v1.5 — Provider groundwork
+
+1. Define per-provider capabilities, health, and provenance. Keep existing lookup and watch contracts compatible.
+2. Add synthetic adapters and deterministic identity resolution. Cover missing identifiers, conflicting position or timestamps, and source attribution.
+3. Implement failover and shared accounting for attempted requests. Test cooldowns, recovery, and conflicts under fixtures before enabling more live sources.
+4. Evaluate candidate live sources for cost, coverage, retention, attribution, and redistribution rights. The documented provider budget is $0/month. Ship fixture-validated improvements within that budget and enable additional providers only after terms and budget are confirmed.
+5. Verify compatibility and publish the provider groundwork. Use measured usage and load tests to decide whether hosted ingestion or APIs are warranted.
 
 ## Delivery sequence
 
-Versions below are proposed targets, not released artifacts. Complete one milestone before expanding the next. Use small issue-sized PRs within each milestone; do not put a whole milestone in one PR. Effort describes relative scope, not promised dates.
+The version numbers below identify milestone targets. Published candidates are listed above. Complete one milestone before expanding the next. Use small issue-sized PRs within each milestone; do not put a whole milestone in one PR. Effort describes relative scope, not promised dates.
 
 | Milestone | Target | User outcome | Effort | Depends on |
 | --- | --- | --- | --- | --- |
@@ -46,11 +97,13 @@ Exit criteria:
 - The prototype can be checked out and built in a separate worktree using the recovery guide.
 - Current behavior is documented, including regional airline filtering and missing data.
 
-Current status: public repository, MIT licensing, contributor guidance, pushed checkpoints, hosted CI, initial issues, labels and all six milestones are set up. Owner-only branch protection/private-reporting settings remain in #4; contract hardening remains in #5. Projects is optional and currently permission-blocked.
+Current status: the core foundation is complete. #4, #5 and #10 are closed; branch protection and private reporting were verified active. Windows contributor documentation (#11 / PR #15) remains under review. A Projects board is optional; labels and milestones already track progress.
 
 ### M1 — Saved tracking
 
-Proposed commands:
+Current status: storage/recovery (#6), scheduler (#7) and observation output (#8) have merged. Release validation (#9 / PR #20) is complete with source candidate `v0.2.0-rc.1`. See RELEASE_VALIDATION.md for the repeatable acceptance checks and WATCH_RUN.md for the implemented contract.
+
+Implemented saved-target and live commands:
 
 ```sh
 sky watch add --registration G-VBEL
@@ -65,7 +118,7 @@ Deliver:
 - An application config/data directory with platform-appropriate paths and an override for tests and automation.
 - SQLite storage for watchlist targets, uniqueness rules, schema versioning, and backup support.
 - One polling scheduler that deduplicates targets and enforces a user-selected request budget.
-- Explicit accounting for how many upstream calls each cycle needs; pause when the budget is exhausted.
+- Explicit accounting for how many upstream calls each cycle needs; stop when the per-run budget is exhausted.
 - Handling of Retry-After in both seconds and HTTP-date form, bounded backoff, interrupt cancellation, and transient failures.
 - Change events based on observations; missing coverage must not generate a definitive landed event.
 - A documented freshness policy for new, stale, and missing observations.
@@ -73,18 +126,20 @@ Deliver:
 Exit criteria:
 
 - Watchlists survive restarts; duplicate targets cannot create duplicate scheduled requests.
-- A fake clock and local provider prove polling stays within budget, respects 429 cooldowns, and stops cleanly.
+- A fake clock and local provider prove polling stays within its per-run budget, respects 429 cooldowns, and stops cleanly. Shared account/IP daily limits are a separate provider constraint.
 - Interrupted writes preserve the last valid watchlist; backup and recovery are exercised.
 - `watch run` clearly states that tracking stops when the process exits.
 
 ### M2 — Local history
+
+Complete: #21 / PR #23 added opt-in snapshot recording in a separate history database, replay dedupe, retention and independent backup/restore. Complete: #22 / PR #25 added offline queries, explicit pruning and exports. Complete: #24 / PR #26 validated M2 release/cross-version recovery and published source candidate `v0.3.0-rc.1`; candidate feedback remains. See HISTORY.md and ADR 0003. No schema migration is introduced; future migrations require verified automatic pre-migration backups and transactional failure/recovery tests.
 
 Proposed commands:
 
 ```sh
 sky history --registration G-VBEL --since 24h
 sky history --registration G-VBEL --since 24h --json
-sky export --registration G-VBEL --format csv
+sky history export --registration G-VBEL --format csv
 ```
 
 Deliver:
@@ -103,6 +158,8 @@ Exit criteria:
 - A prior compatible release can use restored pre-migration data without schema errors.
 
 ### M3 — Airline and flight context
+
+Issue #27 completed the provider comparison and PR #30 merged the provider-neutral dated-flight model with synthetic fixtures. Commercial integration remains deferred under the $0/month budget and requires a confirmed plan, usage rights, and authorized coverage samples. See [provider evaluation](PROVIDER_EVALUATION.md).
 
 Proposed commands (provider capabilities must be confirmed first):
 
@@ -128,6 +185,8 @@ Exit criteria:
 
 ### M4 — Distribution and terminal experience
 
+PR #32 merged native verification for Linux amd64, macOS arm64 and Windows amd64. Issue #33 added versioned CI archives, checksums and installation guidance. PR #35 published the first binary prerelease. The Linux install and rollback walkthrough is recorded in [binary installation](BINARY_INSTALL.md). Native packaging and recovery CI also passed on Apple Silicon macOS and Windows amd64.
+
 Deliver:
 
 - Release binaries and SHA-256 checksums for Linux/macOS/Windows on supported architectures.
@@ -145,6 +204,8 @@ Exit criteria:
 
 ### M5 — Stable 1.0
 
+See the proposed [compatibility policy](COMPATIBILITY.md) and [release checklist](RELEASE_CHECKLIST.md).
+
 Deliver:
 
 - A supported JSON schema and documented exit codes, command compatibility, and deprecation policy.
@@ -159,9 +220,9 @@ Exit criteria:
 - Recovery from a failed code release and a failed database migration has been demonstrated.
 - No known data-loss, credential-leakage, or budget-overrun defect remains open.
 
-## What we defer
+## Deferred infrastructure
 
-A web dashboard, hosted multi-user service, mobile app, raw ADS-B decoding, full global fleet ingestion, and external notification integrations are outside the first delivery sequence. Reconsider only after the CLI tracking workflow works well and there is a concrete use case.
+A web dashboard, hosted multi-user service, mobile app, raw ADS-B decoding, full global fleet ingestion, and external notification integrations were outside the stable 1.0 scope. Reconsider only after the CLI tracking workflow works well and there is a concrete use case.
 
 ## Planning rules
 

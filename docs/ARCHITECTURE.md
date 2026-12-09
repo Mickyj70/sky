@@ -9,15 +9,23 @@ flowchart LR
     A["cmd/sky: startup, signals and exit codes"] --> B["internal/cli: Cobra commands and output"]
     B --> C["provider.Source: query interface"]
     C --> D["adsb.lol HTTP adapter"]
+    B --> G["internal/tracking: scheduler and observation states"]
+    G --> C
     B --> E["internal/storage"]
     E --> F[("SQLite watchlist.db")]
+    B --> H["internal/history: opt-in recording and retention"]
+    H --> I[("SQLite history.db")]
 ```
 
 | Package | Responsibility |
 | --- | --- |
+| `internal/version` | Canonical source release identity shared by CLI and HTTP user agent |
+| `internal/flight` | Provider-neutral dated-flight legs, candidate resolution and timing checks |
 | `cmd/sky` | Assemble the command, handle process cancellation, select stdout/stderr and return an exit status |
 | `internal/cli` | Parse/validate arguments, call providers/storage, filter results and render tables/JSON |
 | `internal/provider` | Query/result interface, adsb.lol adapter, response validation, typed errors and cooldown metadata |
+| `internal/tracking` | Bounded polling engine, injectable clock/provider, observation state and repeat suppression |
+| `internal/history` | Independent opt-in snapshot storage, cross-run dedupe, transactional retention, bounded queries/pruning and history recovery |
 | `internal/storage` | Identifier normalization, platform data paths, versioned SQLite watchlists and backup/restore |
 
 Live lookups do not require SQLite. Local watchlist operations do not call a provider or require API credentials. Registrations and hex addresses are separate saved targets until identity resolution is implemented.
@@ -29,7 +37,7 @@ Versions are pinned in `go.mod` / `go.sum`.
 | Go module | Version | Purpose |
 | --- | --- | --- |
 | `github.com/spf13/cobra` | v1.10.2 | CLI commands, help, argument/flag handling and completions |
-| `modernc.org/sqlite` | v1.45.0 | Pure Go SQLite driver registered with `database/sql` |
+| `modernc.org/sqlite` | v1.46.1 | Pure Go SQLite driver registered with `database/sql` |
 
 `github.com/spf13/pflag` v1.0.9 is an indirect Cobra dependency. Other indirect modules support SQLite/platform functionality; `go list -m all` shows the complete graph. No dependency is added by the architecture fixes.
 
@@ -62,10 +70,16 @@ A new database is initialized in an immediate write transaction. Identity/schema
 
 Backups use SQLite snapshots. Restore validates and imports into a staged database, then publishes without overwriting an existing destination. File-system hard-link support is required. See WATCHLISTS and RECOVERY for the exact data contracts and recovery limitations.
 
-## Next component: tracking (planned)
+## Tracking scheduler
 
-Issue #7 should introduce `internal/tracking` to own scheduling, request budgets, deduplication, provider cooldowns and cancellation. Inject its clock and consume `provider.Source` plus a small target-reading interface. Cobra should configure this service and render its output, keeping scheduling rules out of command callbacks.
+`internal/tracking` accepts a snapshot of saved targets and an injectable clock and provider. It normalizes and deduplicates identifiers by kind, preserving input order. A registration and a hex address remain separate until the tool can resolve them to the same aircraft.
+
+Each run requires a positive interval and request budget. The first cycle starts immediately, and later cycles start no sooner than one interval after the previous cycle started. Each attempt consumes one unit, including failures. The plan exposes the full-cycle cost before the first lookup, and each attempt exposes the remaining allowance. A run ends as soon as it exhausts the budget, even partway through a cycle.
+
+Rate limits, temporary failures, and timeouts pause the entire run until both the provider’s Retry-After deadline and the local backoff have elapsed. The local backoff doubles from one second up to one minute and resets on success. Polling resumes with the next target in sequence. Other provider errors, cancellation, and output failures stop the run.
+
+The issue #8 change connects this scheduler to `watch run` and adds an observation-state processor in `internal/tracking`. It classifies position freshness and suppresses repeated observations; the CLI renders plain text or NDJSON. The scheduler supplies completion timestamps from its injected clock. See WATCH_RUN.md for states, events, budget scope and stop behavior.
 
 Before introducing a second provider, separate provider wire DTOs from typed internal observations. Current result fields intentionally preserve the alpha JSON contract, including raw altitude number/ground/unknown representation. Shared identifier rules can also replace duplicated validation once that domain boundary is introduced.
 
-Watchlist persistence is implemented. Automatic polling, stored aircraft history, and a hosted service remain separate roadmap work.
+Opt-in recording stores successful completed observations before output suppression in independent history.db; no transactions span network requests or scheduler waits. See HISTORY.md and ADR 0003. The issue #22 change adds offline indexed queries, page-based JSON/CSV exports and preview/apply pruning. Queries read a single SQLite snapshot per command; offset pages across commands need an unchanged dataset. A hosted service remains future work.
