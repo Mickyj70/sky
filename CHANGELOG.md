@@ -4,6 +4,14 @@ Version numbers identify source release candidates/releases; prototype checkpoin
 
 ## Unreleased
 
+## 1.5.0
+
+- Add the offline provider catalog and fixture-tested provider routing and reconciliation (#72).
+
+## 1.4.0
+
+- Add offline replay and traffic analytics, and fix concurrent daemon startup and Windows redirected input (#66).
+
 ## 1.3.0
 
 - Add circular geofences, altitude thresholds, and a persistent local alert inbox (#59).

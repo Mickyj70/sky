@@ -79,7 +79,7 @@ func dashboardCommand(asJSON *bool, source provider.Source, timeout *time.Durati
 			return &executionError{err}
 		}
 		_, err = dashboardProgram(cmd, model).Run()
-		return dashboardTerminalError(cmd.Context(), err)
+		return terminalProgramError(cmd.Context(), err)
 	})
 	cmd.Use = "dashboard [watch.ndjson]"
 	cmd.Short = "View live saved aircraft or inspect a watch capture"
@@ -96,14 +96,15 @@ func dashboardProgram(cmd *cobra.Command, model *dashboard) *tea.Program {
 	return terminalProgram(cmd, model)
 }
 
-func terminalProgram(cmd *cobra.Command, model tea.Model) *tea.Program {
+func terminalProgram(cmd *cobra.Command, model tea.Model, options ...tea.ProgramOption) *tea.Program {
 	input := cmd.InOrStdin()
 	if file, ok := input.(term.File); runtime.GOOS == "windows" && ok && !term.IsTerminal(file.Fd()) {
 		// Bubble Tea uses the Windows console reader for stdin file handles.
 		// A redirected handle needs the generic stream reader.
 		input = struct{ io.Reader }{input}
 	}
-	return tea.NewProgram(model, tea.WithContext(cmd.Context()), tea.WithInput(input), tea.WithOutput(cmd.OutOrStdout()))
+	options = append(options, tea.WithContext(cmd.Context()), tea.WithInput(input), tea.WithOutput(cmd.OutOrStdout()))
+	return tea.NewProgram(model, options...)
 }
 
 func runLiveDashboard(cmd *cobra.Command, run watchRunner) error {
@@ -125,7 +126,7 @@ func runLiveDashboard(cmd *cobra.Command, run watchRunner) error {
 	_, terminalErr := program.Run()
 	cancel()
 	watchErr := <-done
-	if err := dashboardTerminalError(cmd.Context(), terminalErr); err != nil {
+	if err := terminalProgramError(cmd.Context(), terminalErr); err != nil {
 		return err
 	}
 	if errors.Is(watchErr, context.Canceled) {
@@ -134,7 +135,7 @@ func runLiveDashboard(cmd *cobra.Command, run watchRunner) error {
 	return watchErr
 }
 
-func dashboardTerminalError(ctx context.Context, err error) error {
+func terminalProgramError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return &executionError{ctx.Err()}
 	}
@@ -293,9 +294,9 @@ func (m *dashboard) View() string {
 				}
 				fmt.Fprintf(&view, "\n%s %s %s\n", dashboardText(aircraft.Hex), dashboardText(aircraft.Registration), dashboardText(aircraft.Callsign))
 				fmt.Fprintf(&view, "Altitude: %s · Speed: %s kt · Track: %s°\n",
-					dashboardText(altitude), dashboardNumber(aircraft.Speed, 1), dashboardNumber(aircraft.Track, 1))
+					dashboardText(altitude), terminalNumber(aircraft.Speed, 1), terminalNumber(aircraft.Track, 1))
 				fmt.Fprintf(&view, "Latitude: %s · Longitude: %s\n",
-					dashboardNumber(aircraft.Latitude, 5), dashboardNumber(aircraft.Longitude, 5))
+					terminalNumber(aircraft.Latitude, 5), terminalNumber(aircraft.Longitude, 5))
 			}
 		}
 	}
@@ -312,7 +313,7 @@ func dashboardText(value string) string {
 	}, value)
 }
 
-func dashboardNumber(value *float64, precision int) string {
+func terminalNumber(value *float64, precision int) string {
 	if value == nil {
 		return "—"
 	}

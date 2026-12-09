@@ -5,9 +5,26 @@
 
 A Go CLI for observed aircraft, nearby traffic, and regional airline activity using [adsb.lol](https://www.adsb.lol/).
 
-## Install Sky 1.0
+## Install Sky
 
-Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v1.0.0 downloads](https://github.com/Mickyj70/sky/releases/tag/v1.0.0)
+### Homebrew on Apple Silicon macOS
+
+Install [Homebrew](https://brew.sh/) if `brew --version` is unavailable. Add Sky's tap and install the stable CLI:
+
+```sh
+brew tap mickyj70/sky https://github.com/Mickyj70/sky.git
+brew install mickyj70/sky/sky
+sky --version
+sky providers --json
+```
+
+The formula installs the checksum-pinned Apple Silicon release. If your shell cannot find `sky`, follow Homebrew's shell setup instructions or run `"$(brew --prefix sky)/bin/sky" --version` to confirm the install.
+
+Run `brew update` followed by `brew upgrade mickyj70/sky/sky` when the tap has a newer formula. Use `brew uninstall mickyj70/sky/sky` to remove the executable. Sky stores its databases separately in its [data directory](docs/WATCHLISTS.md).
+
+### Release archives
+
+Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Latest stable downloads](https://github.com/Mickyj70/sky/releases/latest)
 
 - Linux: run `sha256sum -c <sidecar>`. On macOS use `shasum -a 256 -c <sidecar>`. Replace `<sidecar>` with the downloaded checksum filename. After a successful check, extract the ZIP to a new directory and run `chmod +x sky` inside it.
 - Windows: run `Get-FileHash <zip> -Algorithm SHA256` and compare its hash to the first field in the sidecar. After they match, extract the ZIP to a new directory.
@@ -19,7 +36,42 @@ Inside the extracted directory, run the following on Linux or macOS. In PowerShe
 ./sky plane G-ZBKE --json
 ```
 
-Expect version `1.0.0`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+The version should match the release you downloaded. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+
+## First lookups and history
+
+Use the installed `sky` command below. If you extracted a release ZIP, use `./sky` from the extracted directory.
+
+```sh
+# Live aircraft observed within 100 km of the Abuja search center
+sky nearby Abuja
+
+# Observations already saved locally for December 8, 2026 in Africa/Lagos time
+sky nearby Abuja 2026-12-08
+```
+
+A live lookup can succeed with an empty result when the provider returns no matching aircraft. History reads the local archive, so a first install cannot retrieve flights from a past date unless that data directory already contains matching saved observations. The Abuja filter returns recorded observations in the area and can include aircraft passing overhead.
+
+To collect observations for an aircraft now and inspect them later, replace the example registration with one you want to follow:
+
+```sh
+sky watch add --registration G-VBEL
+sky watch run --interval 5m --max-requests 3 --record
+sky history --registration G-VBEL --since 24h
+```
+
+Recording spends up to three lookup requests in this example. History queries use zero provider requests. For JSON output and pagination, see the [history guide](docs/HISTORY.md).
+
+### Browse states and aircraft interactively
+
+```sh
+sky explore
+sky explore --date 2026-12-08
+```
+
+Select one of Nigeria's 36 states or Abuja (FCT) with the arrow keys and Enter, or click a row. Select an aircraft to inspect its saved observations. Use Esc to go back and `q` to quit. The live browser makes one provider request when you open a state and filters the result to its boundary. Dated browsing and aircraft history use local storage.
+
+`sky nearby Abuja 2026-12-08` and `sky nearby Abuja --date 2026-12-08` work with a Nigerian state or the FCT boundary and interpret the date in Africa/Lagos time. They group saved observations by aircraft identifier and broadcast callsign. These commands show the available observed tracks. A date with no local recordings requires an external historical source. Sky currently keeps external archives separate from local watch history. See the [state browser and history guide](docs/STATE_BROWSER.md).
 
 ## Install the development version
 
@@ -72,6 +124,14 @@ Supervised start and stop use a macOS user launch agent. It continues after the 
 ## Geofencing and altitude alerts in development
 
 The background tracker can record observed region entries, exits, and altitude crossings in a local inbox. See the [alert guide](docs/ALERTS.md) for rule examples and inbox polling.
+
+## Historical replay and analytics in development
+
+Use `sky replay --registration G-VBEL --since 24h --play` to inspect recorded movement, or `sky analytics --since 24h` for local traffic summaries. Both commands run offline. See the [history guide](docs/HISTORY.md#replay-and-analytics-in-development) for controls, counting rules, and limits.
+
+## Observation providers
+
+Use `sky providers --json` to inspect the bundled provider and its capabilities offline. See the [provider guide](docs/PROVIDERS.md) for routing, data terms, and the criteria for adding live sources.
 
 ## Commands
 

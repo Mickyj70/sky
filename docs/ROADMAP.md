@@ -31,7 +31,7 @@ Prototype checkpoint: `checkpoint/prototype-2026-11-15` (`b0ff308`). Later check
 | v1.2 | [Background tracking](decisions/0005-background-tracking.md) | Persist scheduling and request accounting across restarts. Let the dashboard attach to the tracker. |
 | v1.3 | Geofencing and alerts | Detect observed region and altitude transitions, account for stale data, and deduplicate notifications across restarts. |
 | v1.4 | Historical replay and local analytics | Replay recorded tracks with explicit gaps and summarize observed traffic. |
-| v1.5 | Provider groundwork | Test provenance, failover and conflict handling with fixtures. Add live integrations only after reviewing coverage, cost and usage rights. |
+| v1.5 | [Provider groundwork](PROVIDERS.md) | Test provenance, failover and conflict handling with fixtures. Add live integrations only after reviewing coverage, cost and usage rights. |
 
 Homebrew and Scoop can progress alongside v1.1. After geofencing, prototype a standalone Rust ADS-B decoder and use recorded frames to benchmark bounded ingestion. Hosted APIs, distributed storage and a web dashboard depend on measured workload, demand for remote access and redistribution rights. The provider budget remains $0/month.
 

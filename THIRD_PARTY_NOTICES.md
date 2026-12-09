@@ -33,3 +33,13 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ```
+
+## Nigerian state boundaries
+
+`internal/cli/geodata/nigeria-adm1.json` derives from GRID3 Nigeria ADM1 boundaries
+distributed by geoBoundaries under CC BY 4.0. Sky uses the simplified snapshot,
+rounds coordinates to five decimal places, and renames the FCT display label.
+
+- [Source and license metadata](https://www.geoboundaries.org/api/current/gbOpen/NGA/ADM1/)
+- [Pinned simplified geometry](https://www.geoboundaries.org/data/snapshots/1c423398df24ddf6e730b116567d2181c9782778d0459c3f3b76ca2f9f12b6bc/gbOpen/NGA/ADM1/geoBoundaries-NGA-ADM1_simplified.geojson)
+- [CC BY 4.0 license](https://creativecommons.org/licenses/by/4.0/)
