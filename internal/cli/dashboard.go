@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"github.com/Mickyj70/sky/internal/tracking"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 )
 
@@ -91,7 +93,17 @@ func dashboardCommand(asJSON *bool, source provider.Source, timeout *time.Durati
 func dashboardProgram(cmd *cobra.Command, model *dashboard) *tea.Program {
 	out := cmd.OutOrStdout()
 	model.heading = lipgloss.NewRenderer(out).NewStyle().Bold(true)
-	return tea.NewProgram(model, tea.WithContext(cmd.Context()), tea.WithInput(cmd.InOrStdin()), tea.WithOutput(out))
+	return terminalProgram(cmd, model)
+}
+
+func terminalProgram(cmd *cobra.Command, model tea.Model) *tea.Program {
+	input := cmd.InOrStdin()
+	if file, ok := input.(term.File); runtime.GOOS == "windows" && ok && !term.IsTerminal(file.Fd()) {
+		// Bubble Tea uses the Windows console reader for stdin file handles.
+		// A redirected handle needs the generic stream reader.
+		input = struct{ io.Reader }{input}
+	}
+	return tea.NewProgram(model, tea.WithContext(cmd.Context()), tea.WithInput(input), tea.WithOutput(cmd.OutOrStdout()))
 }
 
 func runLiveDashboard(cmd *cobra.Command, run watchRunner) error {
