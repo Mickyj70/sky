@@ -7,6 +7,23 @@ A Go CLI for observed aircraft, nearby traffic, and regional airline activity us
 
 ## Install Sky
 
+### Homebrew on Apple Silicon macOS
+
+Install [Homebrew](https://brew.sh/) if `brew --version` is unavailable. Add Sky's tap and install the stable CLI:
+
+```sh
+brew tap mickyj70/sky https://github.com/Mickyj70/sky.git
+brew install mickyj70/sky/sky
+sky --version
+sky providers --json
+```
+
+The formula installs the checksum-pinned Apple Silicon release. If your shell cannot find `sky`, follow Homebrew's shell setup instructions or run `"$(brew --prefix sky)/bin/sky" --version` to confirm the install.
+
+Run `brew update` followed by `brew upgrade mickyj70/sky/sky` when the tap has a newer formula. Use `brew uninstall mickyj70/sky/sky` to remove the executable. Sky stores its databases separately in its [data directory](docs/WATCHLISTS.md).
+
+### Release archives
+
 Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Latest stable downloads](https://github.com/Mickyj70/sky/releases/latest)
 
 - Linux: run `sha256sum -c <sidecar>`. On macOS use `shasum -a 256 -c <sidecar>`. Replace `<sidecar>` with the downloaded checksum filename. After a successful check, extract the ZIP to a new directory and run `chmod +x sky` inside it.
@@ -20,6 +37,30 @@ Inside the extracted directory, run the following on Linux or macOS. In PowerShe
 ```
 
 The version should match the release you downloaded. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+
+## First lookups and history
+
+Use the installed `sky` command below. If you extracted a release ZIP, use `./sky` from the extracted directory.
+
+```sh
+# Live aircraft observed within 100 km of the Abuja search center
+sky nearby Abuja --radius-km 100
+
+# Observations already saved locally for December 8, 2026 in Africa/Lagos time
+sky history --state Abuja --day 2026-12-08 --radius-km 100
+```
+
+A live lookup can succeed with an empty result when the provider returns no matching aircraft. History reads the local archive, so a first install cannot retrieve flights from a past date unless that data directory already contains matching saved observations. The Abuja filter returns recorded observations in the area and can include aircraft passing overhead.
+
+To collect observations for an aircraft now and inspect them later, replace the example registration with one you want to follow:
+
+```sh
+sky watch add --registration G-VBEL
+sky watch run --interval 5m --max-requests 3 --record
+sky history --registration G-VBEL --since 24h
+```
+
+Recording spends up to three lookup requests in this example. History queries use zero provider requests. For JSON output and pagination, see the [history guide](docs/HISTORY.md).
 
 ## Install the development version
 
