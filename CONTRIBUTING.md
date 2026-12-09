@@ -91,7 +91,7 @@ Never commit credentials or paste them into issues, pull requests, or logs.
 
 ### Platform verification
 
-Current GitHub CI runs on Linux. These instructions do not establish verified Windows runtime support. Contributors testing on Windows should record their Windows version, Go version, and check results in their pull request.
+GitHub CI runs the Go race checks on Linux and native smoke checks on Windows amd64. Contributors testing on Windows should record their Windows version, Go version, and check results in their pull request.
 
 ## Decisions and compatibility
 
