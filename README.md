@@ -44,10 +44,10 @@ Use the installed `sky` command below. If you extracted a release ZIP, use `./sk
 
 ```sh
 # Live aircraft observed within 100 km of the Abuja search center
-sky nearby Abuja --radius-km 100
+sky nearby Abuja
 
 # Observations already saved locally for December 8, 2026 in Africa/Lagos time
-sky history --state Abuja --day 2026-12-08 --radius-km 100
+sky nearby Abuja 2026-12-08
 ```
 
 A live lookup can succeed with an empty result when the provider returns no matching aircraft. History reads the local archive, so a first install cannot retrieve flights from a past date unless that data directory already contains matching saved observations. The Abuja filter returns recorded observations in the area and can include aircraft passing overhead.
@@ -61,6 +61,17 @@ sky history --registration G-VBEL --since 24h
 ```
 
 Recording spends up to three lookup requests in this example. History queries use zero provider requests. For JSON output and pagination, see the [history guide](docs/HISTORY.md).
+
+### Browse states and aircraft interactively
+
+```sh
+sky explore
+sky explore --date 2026-12-08
+```
+
+Select one of Nigeria's 36 states or Abuja (FCT) with the arrow keys and Enter, or click a row. Select an aircraft to inspect its saved observations. Use Esc to go back and `q` to quit. The live browser makes one provider request when you open a state and filters the result to its boundary. Dated browsing and aircraft history use local storage.
+
+`sky nearby Abuja 2026-12-08` and `sky nearby Abuja --date 2026-12-08` work with a Nigerian state or the FCT boundary and interpret the date in Africa/Lagos time. They group saved observations by aircraft identifier and broadcast callsign. These commands show the available observed tracks. A date with no local recordings requires an external historical source. Sky currently keeps external archives separate from local watch history. See the [state browser and history guide](docs/STATE_BROWSER.md).
 
 ## Install the development version
 
