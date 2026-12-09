@@ -50,7 +50,7 @@ func TestProcessHelper(t *testing.T) {
 		ctx = c
 	}
 	source := &provider.Client{BaseURL: os.Getenv("SKY_TEST_URL"), HTTP: &http.Client{}}
-	code := run(ctx, cli.NewWithSource(source), args, os.Stdout, os.Stderr)
+	code := run(ctx, cli.NewWithSource(provider.ADSBLolRouter(source)), args, os.Stdout, os.Stderr)
 	stop()
 	os.Exit(code)
 }

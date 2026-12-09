@@ -26,7 +26,7 @@ var registrationPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9-]{1,11}$`)
 var callsignPattern = regexp.MustCompile(`^[A-Z0-9]{2,8}$`)
 
 func New() *cobra.Command {
-	return NewWithSource(&provider.Client{HTTP: &http.Client{}, BaseURL: provider.BaseURL, APIKey: os.Getenv("SKY_API_KEY")})
+	return NewWithSource(provider.ADSBLolRouter(&provider.Client{HTTP: &http.Client{}, BaseURL: provider.BaseURL, APIKey: os.Getenv("SKY_API_KEY")}))
 }
 
 // NewWithSource allows embedding and offline integration tests without a
@@ -175,6 +175,9 @@ func newWithClock(source provider.Source, clock tracking.Clock) *cobra.Command {
 		return cmd
 	}
 	root.AddCommand(analyticsCommand(&asJSON), alertCommand(&asJSON), daemonCommand(&asJSON, source, &timeout, clock), dashboardCommand(&asJSON, source, &timeout, clock), historyCommand(&asJSON), replayCommand(&asJSON), plane, callsign, area(false), area(true), watchCommand(&asJSON, source, &timeout, clock))
+	if router, ok := source.(*provider.Router); ok {
+		root.AddCommand(providersCommand(&asJSON, router))
+	}
 	return root
 }
 

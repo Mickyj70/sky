@@ -5,9 +5,9 @@
 
 A Go CLI for observed aircraft, nearby traffic, and regional airline activity using [adsb.lol](https://www.adsb.lol/).
 
-## Install Sky 1.0
+## Install Sky
 
-Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Sky v1.0.0 downloads](https://github.com/Mickyj70/sky/releases/tag/v1.0.0)
+Download the ZIP and matching SHA-256 sidecar for Linux amd64, Apple Silicon macOS, or Windows amd64. [Latest stable downloads](https://github.com/Mickyj70/sky/releases/latest)
 
 - Linux: run `sha256sum -c <sidecar>`. On macOS use `shasum -a 256 -c <sidecar>`. Replace `<sidecar>` with the downloaded checksum filename. After a successful check, extract the ZIP to a new directory and run `chmod +x sky` inside it.
 - Windows: run `Get-FileHash <zip> -Algorithm SHA256` and compare its hash to the first field in the sidecar. After they match, extract the ZIP to a new directory.
@@ -19,7 +19,7 @@ Inside the extracted directory, run the following on Linux or macOS. In PowerShe
 ./sky plane G-ZBKE --json
 ```
 
-Expect version `1.0.0`. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
+The version should match the release you downloaded. A successful lookup can return an empty `aircraft` array when the provider has no matching observation. See the [installation guide](docs/BINARY_INSTALL.md) for completion and rollback instructions.
 
 ## Install the development version
 
@@ -76,6 +76,10 @@ The background tracker can record observed region entries, exits, and altitude c
 ## Historical replay and analytics in development
 
 Use `sky replay --registration G-VBEL --since 24h --play` to inspect recorded movement, or `sky analytics --since 24h` for local traffic summaries. Both commands run offline. See the [history guide](docs/HISTORY.md#replay-and-analytics-in-development) for controls, counting rules, and limits.
+
+## Observation providers
+
+Use `sky providers --json` to inspect the bundled provider and its capabilities offline. See the [provider guide](docs/PROVIDERS.md) for routing, data terms, and the criteria for adding live sources.
 
 ## Commands
 
