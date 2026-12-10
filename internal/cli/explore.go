@@ -150,8 +150,11 @@ func recentAircraft(ctx context.Context, dir, day string, tail provider.Aircraft
 		for _, a := range o.Result.Aircraft {
 			if (tail.Hex != "" && aircraftID(a) == id && a.Hex != "") ||
 				(tail.Hex == "" && strings.EqualFold(a.Registration, tail.Registration)) {
+				if day != "" && o.Result.Source == archiveSource && tail.Callsign != "" && !strings.EqualFold(a.Callsign, tail.Callsign) {
+					continue
+				}
 				item := regionAircraft{a, o.At, o.Result.Source}
-				if len(items) < limit {
+				if day != "" || len(items) < limit {
 					items = append(items, item)
 				} else {
 					items[total%limit] = item
@@ -167,7 +170,7 @@ func recentAircraft(ctx context.Context, dir, day string, tail provider.Aircraft
 	}
 	recent := make([]regionAircraft, len(items))
 	for i := range recent {
-		recent[i] = items[(total-1-i)%limit]
+		recent[i] = items[(total-1-i)%len(items)]
 	}
 	return recent, nil
 }
