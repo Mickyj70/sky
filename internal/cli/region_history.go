@@ -120,7 +120,7 @@ func nearbyDate(cmd *cobra.Command, asJSON bool, name, day, dataDir string, now 
 	} else {
 		_, err = fmt.Fprintf(out, "%s · %s (%s) · local history\n", page.Region, page.Date, page.Timezone)
 		if err == nil && len(page.Aircraft) == 0 {
-			_, err = fmt.Fprintln(out, "No saved observations for this state and date. This archive contains only observations previously recorded on this machine.")
+			_, err = fmt.Fprintln(out, "No saved observations for this state and date. Use watch recording or sky import-archive to populate local history.")
 		}
 		if err == nil && len(page.Aircraft) > 0 {
 			for _, a := range page.Aircraft {
